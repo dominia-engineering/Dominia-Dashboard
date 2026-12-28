@@ -1,0 +1,75 @@
+.page {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 24px;
+  background: radial-gradient(900px 600px at 50% 0%, rgba(4, 30, 130, 0.45), transparent 70%), var(--ink);
+}
+
+.column {
+  display: grid;
+  gap: 24px;
+  width: min(100%, 400px);
+}
+
+.logo {
+  justify-self: center;
+  font: italic 400 36px/40px var(--font-logo);
+  letter-spacing: 0.5px;
+  transform: skewX(-6deg);
+}
+
+.logo i {
+  font-style: normal;
+  color: var(--blue-500);
+}
+
+.tagline {
+  justify-self: center;
+  margin-top: -12px;
+  font: 600 11px/14px var(--font-label);
+  letter-spacing: 3.3px;
+  text-transform: uppercase;
+  color: var(--bone-muted);
+}
+
+.column h1 {
+  outline: none;
+}
+
+.form {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+
+.value {
+  font: 500 15px/20px var(--font-body);
+}
+
+.pair {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
+.key {
+  font: 600 16px/24px var(--font-body);
+  letter-spacing: 1px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.codes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 24px;
+  margin: 0;
+  padding: 14px 18px;
+  border: 1px solid var(--hair);
+  border-radius: 2px;
+  background: var(--glass-faint);
+  list-style: none;
+  font: 500 15px/22px var(--font-body);
+  font-variant-numeric: tabular-nums;
+}

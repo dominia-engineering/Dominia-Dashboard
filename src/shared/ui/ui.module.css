@@ -1,0 +1,409 @@
+/* Text */
+.help {
+  font: 400 13px/18px var(--font-body);
+  color: var(--bone-muted);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.label {
+  font: 600 11px/14px var(--font-label);
+  letter-spacing: 1.54px;
+  text-transform: uppercase;
+  color: var(--bone-muted);
+}
+
+/* Buttons and links */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 18px;
+  border: 1px solid var(--edge-soft);
+  border-left-color: var(--edge-side);
+  border-right-color: var(--edge-side);
+  border-radius: 2px;
+  background: var(--glass);
+  color: var(--bone);
+  font: 600 13px/16px var(--font-button);
+  letter-spacing: 0.6px;
+  text-align: center;
+  text-decoration: none;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.button:not(.buttonMain):hover {
+  background: rgba(253, 253, 253, 0.09);
+}
+
+.button:active {
+  opacity: 0.85;
+}
+
+.button[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.buttonMain {
+  border-color: var(--edge-strong);
+  background:
+    radial-gradient(circle at 0 0, rgba(255, 255, 255, 0.6), transparent 5px),
+    radial-gradient(circle at 100% 0, rgba(255, 255, 255, 0.6), transparent 5px),
+    radial-gradient(circle at 0 100%, rgba(255, 255, 255, 0.45), transparent 5px),
+    radial-gradient(circle at 100% 100%, rgba(255, 255, 255, 0.45), transparent 5px),
+    linear-gradient(90deg, var(--blue-600), var(--blue-700) 60%, var(--blue-800));
+}
+
+.buttonMain:hover {
+  filter: brightness(1.12);
+}
+
+.buttonStrong,
+.buttonStrong:not(.buttonMain):hover {
+  border-color: var(--edge-strong);
+  border-left-color: var(--bone);
+  border-right-color: var(--bone);
+  background: linear-gradient(90deg, var(--blue-500), var(--blue-600) 55%, var(--blue-800));
+}
+
+.buttonWide {
+  width: 100%;
+  min-height: 48px;
+}
+
+.buttonSmall {
+  min-height: 34px;
+  padding: 0 14px;
+  font-size: 12px;
+}
+
+.textLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--blue-100);
+  font: 600 13px/18px var(--font-label);
+  letter-spacing: 0.6px;
+  text-decoration: none;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.textLink:hover {
+  color: var(--bone);
+}
+
+/* Layout */
+.stack {
+  display: grid;
+  gap: var(--space-16);
+  align-content: start;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  align-items: center;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  /* Text that people typed can hold one very long word, such as a web address. */
+  overflow-wrap: anywhere;
+}
+
+/* Page header */
+.pageHeader {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-12) var(--space-16);
+  justify-content: space-between;
+  align-items: flex-end;
+  margin-bottom: 4px;
+  padding-bottom: 20px;
+  overflow-wrap: anywhere;
+}
+
+.pageHeader::before,
+.pageHeader::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  height: 8px;
+}
+
+.pageHeader::before {
+  left: 64%;
+  width: 8px;
+  background: linear-gradient(to top right, transparent calc(50% - 0.5px), var(--hair) 50%, transparent calc(50% + 0.5px));
+}
+
+.pageHeader::after {
+  left: 0;
+  right: 0;
+  background:
+    linear-gradient(var(--hair), var(--hair)) left bottom / 64% 1px no-repeat,
+    linear-gradient(90deg, var(--edge-strong), var(--hair)) right top / calc(36% - 8px) 1px no-repeat;
+}
+
+.pageTitle {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: start;
+}
+
+.pageTitle h1 {
+  margin: 6px 0 2px;
+  outline: none;
+}
+
+.pageTitle .help {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.kicker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 600 11px/14px var(--font-label);
+  letter-spacing: 1.76px;
+  text-transform: uppercase;
+  color: var(--bone-muted);
+}
+
+.kicker::before {
+  content: '';
+  width: 18px;
+  height: 3.2px;
+  background: var(--bone);
+}
+
+/* Panels: dark blue glass with one cut corner */
+.panel {
+  position: relative;
+  padding: 22px 24px 24px;
+  border: 1px solid var(--edge-panel);
+  background:
+    linear-gradient(180deg, rgba(7, 49, 209, 0.16), rgba(7, 49, 209, 0.04) 55%, rgba(4, 30, 130, 0.02)),
+    #050611;
+  clip-path: polygon(18px 0, 100% 0, 100% 100%, 0 100%, 0 18px);
+}
+
+.panel::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  top: 17.5px;
+  width: 26px;
+  height: 1.5px;
+  background: var(--edge-strong);
+  transform: rotate(-45deg);
+  transform-origin: 0 50%;
+  pointer-events: none;
+}
+
+.panelFlush {
+  padding: 0;
+}
+
+.panelFlush > h2 {
+  padding: 20px 24px 12px;
+}
+
+.callout {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  padding: 16px 18px;
+  border: 1px solid var(--edge-panel);
+  border-radius: 2px;
+  background: linear-gradient(180deg, rgba(7, 49, 209, 0.16), rgba(7, 49, 209, 0.05)), #060814;
+}
+
+.change {
+  display: grid;
+  gap: 4px;
+  padding: 14px 18px;
+  border: 1px solid var(--hair);
+  border-radius: 2px;
+  background: var(--glass-faint);
+  color: var(--bone-muted);
+}
+
+.change strong {
+  font: 600 15px/22px var(--font-body);
+  color: var(--bone);
+}
+
+.state {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  padding: 28px 0;
+}
+
+.state b {
+  font: 700 18px/23px var(--font-title);
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+.tag {
+  display: inline-block;
+  padding: 3px 8px;
+  border: 1px solid rgba(253, 253, 253, 0.2);
+  border-radius: 2px;
+  background: var(--glass);
+  font: 700 11px/14px var(--font-label);
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: minmax(90px, max-content) minmax(0, 1fr);
+  gap: 10px 24px;
+  align-items: baseline;
+}
+
+.facts dd {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* Table. It scrolls inside its panel, so no column is cut off on a narrow screen. */
+.tableScroll {
+  overflow-x: auto;
+}
+
+.tableScroll:focus-visible {
+  outline-offset: -2px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.tableWide {
+  min-width: 560px;
+}
+
+/* Six columns need more room than a tablet has. */
+@media (max-width: 1000px) {
+  .tableWidest {
+    min-width: 860px;
+  }
+}
+
+.table th,
+.table td {
+  padding: 14px 18px;
+  border-top: 1px solid var(--line);
+  font: 400 14px/20px var(--font-body);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.table thead th {
+  padding: 16px 18px 10px;
+  border-top: 0;
+  font: 600 11px/14px var(--font-label);
+  letter-spacing: 1.54px;
+  text-transform: uppercase;
+  color: var(--bone-muted);
+}
+
+.table tbody th {
+  font-weight: 500;
+}
+
+.table tbody tr:hover > * {
+  background: rgba(7, 49, 209, 0.07);
+}
+
+.table td.time {
+  font-variant-numeric: tabular-nums;
+  color: var(--bone-muted);
+}
+
+.table th.end,
+.table td.end {
+  text-align: right;
+}
+
+.table td.end {
+  font-weight: 500;
+}
+
+/* Dialog */
+.dialog {
+  width: min(calc(100% - 32px), 400px);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bone);
+}
+
+.dialog::backdrop {
+  background: rgba(1, 1, 1, 0.78);
+}
+
+.icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (max-width: 1000px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 700px) {
+  .button:not(.buttonSmall),
+  .textLink {
+    min-height: 44px;
+  }
+
+  .panel:not(.panelFlush) {
+    padding: 16px;
+  }
+
+  .panelFlush > h2 {
+    padding: 16px;
+  }
+
+  .pageHeader::before,
+  .pageHeader::after {
+    display: none;
+  }
+}

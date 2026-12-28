@@ -1,0 +1,31 @@
+import type { Role } from '../../shared/roles';
+
+export type RequestStatus = 'waiting' | 'approved' | 'declined' | 'withdrawn' | 'cancelled';
+
+export interface ApprovalRequest {
+  id: string;
+  /** The part of the dashboard it comes from. */
+  area: string;
+  action: 'invite' | 'change-role' | 'reset-sign-in' | 'remove-access';
+  title: string;
+  personName: string;
+  email: string;
+  role: Role;
+  hasJoined: boolean;
+  oldValue: string;
+  newValue: string;
+  reason: string;
+  /** Set when this request takes back an earlier one. */
+  undoes: string | null;
+  askedBy: string;
+  askedByRole: Role;
+  askedByYou: boolean;
+  askedAt: number;
+  status: RequestStatus;
+  decidedBy: string | null;
+  decidedAt: number | null;
+  /** For an approved request: whether its new value is still the value today. */
+  isCurrent: boolean;
+  /** 'blocked' while another request about the same person waits. */
+  undo: 'possible' | 'blocked' | null;
+}

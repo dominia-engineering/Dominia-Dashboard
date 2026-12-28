@@ -1,0 +1,10 @@
+.name {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgba(253, 253, 253, 0.3);
+  text-underline-offset: 3px;
+}
+
+.name:hover {
+  text-decoration-color: currentColor;
+}

@@ -1,0 +1,202 @@
+.field {
+  display: grid;
+  gap: 8px;
+}
+
+.field > label {
+  display: grid;
+}
+
+.input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--hair);
+  border-radius: 2px;
+  background:
+    linear-gradient(180deg, rgba(7, 49, 209, 0.1), rgba(7, 49, 209, 0.02)),
+    var(--glass);
+  color: var(--bone);
+  font: 400 14px/20px var(--font-body);
+}
+
+.input:focus {
+  border-color: var(--blue-600);
+}
+
+.input[aria-invalid='true'] {
+  padding: 9px 13px;
+  border: 2px solid var(--alert);
+  background: linear-gradient(180deg, rgba(227, 66, 52, 0.16), rgba(227, 66, 52, 0.07));
+}
+
+.input[readonly] {
+  color: var(--bone-muted);
+}
+
+select.input {
+  max-width: 260px;
+  padding-right: 12px;
+  cursor: pointer;
+}
+
+.input option {
+  background: #0c0c0c;
+  color: var(--bone);
+}
+
+textarea.input {
+  resize: vertical;
+}
+
+.fieldHelp {
+  font: 400 13px/18px var(--font-body);
+  color: var(--bone-muted);
+}
+
+.error {
+  font: 500 13px/18px var(--font-body);
+  color: var(--alert-text);
+}
+
+.message {
+  display: grid;
+  gap: 2px;
+}
+
+/* Choices, shown as buttons in a row */
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choices legend {
+  margin-bottom: 10px;
+  padding: 0;
+}
+
+.choices label {
+  position: relative;
+  cursor: pointer;
+}
+
+.choices input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.choices label span {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 18px;
+  border: 1px solid var(--edge-soft);
+  border-left-color: var(--edge-side);
+  border-right-color: var(--edge-side);
+  border-radius: 2px;
+  background: var(--glass);
+  color: var(--bone-muted);
+  font: 700 13px/16px var(--font-label);
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+}
+
+.choices label:hover span {
+  color: var(--bone);
+}
+
+.choices input:checked + span {
+  border-color: var(--edge-strong);
+  border-left-color: var(--bone);
+  border-right-color: var(--bone);
+  background: linear-gradient(90deg, var(--blue-500), var(--blue-600) 55%, var(--blue-800));
+  color: var(--bone);
+}
+
+.choices input:focus-visible + span {
+  outline: 2px solid var(--blue-100);
+  outline-offset: 2px;
+}
+
+.choices .error {
+  flex-basis: 100%;
+}
+
+.tick {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 40px;
+  cursor: pointer;
+}
+
+.tick input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--blue-500);
+}
+
+/* One real input over six boxes, so paste, autofill and screen readers all work */
+.code {
+  position: relative;
+  width: 280px;
+  max-width: 100%;
+}
+
+.code input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: transparent;
+  caret-color: transparent;
+  font-size: 16px;
+  outline: none;
+}
+
+.boxes {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 40px));
+  gap: 8px;
+}
+
+.box {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  border: 1px solid var(--hair);
+  border-radius: 2px;
+  background:
+    linear-gradient(180deg, rgba(7, 49, 209, 0.1), rgba(7, 49, 209, 0.02)),
+    var(--glass);
+  font: 500 18px/24px var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.code input[aria-invalid='true'] ~ .boxes .box {
+  border-color: var(--alert);
+}
+
+.code input:focus ~ .boxes .boxNext {
+  outline: 2px solid var(--blue-100);
+  outline-offset: 2px;
+}
+
+@media (max-width: 700px) {
+  .choices label span,
+  .tick {
+    min-height: 44px;
+  }
+}

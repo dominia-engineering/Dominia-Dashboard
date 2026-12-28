@@ -1,0 +1,93 @@
+/* Design tokens and page-wide styles, from the Dominia dashboard HTML design. Dark theme only. */
+:root {
+  --ink: #010101;
+  --bone: #fdfdfd;
+  --bone-muted: rgba(253, 253, 253, 0.62);
+  --bone-faint: rgba(253, 253, 253, 0.5);
+  --line: rgba(253, 253, 253, 0.1);
+  --hair: rgba(253, 253, 253, 0.12);
+  --edge-panel: rgba(201, 211, 253, 0.14);
+  --edge-strong: rgba(201, 211, 253, 0.34);
+  --edge-soft: rgba(201, 211, 253, 0.1);
+  --edge-side: rgba(253, 253, 253, 0.42);
+  --glass: rgba(253, 253, 253, 0.05);
+  --glass-faint: rgba(253, 253, 253, 0.03);
+  --blue-100: #c9d3fd;
+  --blue-400: #4c7bff;
+  --blue-500: #2f55e8;
+  --blue-600: #0731d1;
+  --blue-700: #072494;
+  --blue-800: #041e82;
+  --alert: #e34234;
+  --alert-text: #f3a39b;
+
+  --font-title: 'Rajdhani', sans-serif;
+  --font-button: 'Oxanium', sans-serif;
+  --font-label: 'IBM Plex Sans Condensed', sans-serif;
+  --font-body: 'IBM Plex Sans', sans-serif;
+  --font-logo: 'Archivo Black', sans-serif;
+
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-24: 24px;
+
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--bone);
+  font: 400 14px/20px var(--font-body);
+  background: radial-gradient(1200px 700px at 70% -10%, rgba(3, 20, 90, 0.34), transparent 70%), var(--ink);
+}
+
+h1,
+h2,
+p,
+dl,
+dd,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+h1 {
+  font: 700 34px/38px var(--font-title);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+h2 {
+  font: 700 20px/26px var(--font-title);
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+p {
+  max-width: 68ch;
+  font: 400 14px/21px var(--font-body);
+}
+
+b {
+  font: 500 15px/20px var(--font-body);
+}
+
+:focus-visible {
+  outline: 2px solid var(--blue-100);
+  outline-offset: 2px;
+}
+
+[hidden] {
+  display: none !important;
+}
