@@ -24,6 +24,39 @@ Open http://localhost:5180.
 
 ## Sample logins
 
+Password: `field-desk-2026`. The 6-digit code is always `417205`.
+
+| Email | Role |
+|---|---|
+| mira@example.com | Owner |
+| tomas@example.com | Owner |
+| jon@example.com | Operations |
+
+To act as two people at once, sign in as someone else in a second tab. To start again, press F12, open Console and run `dominiaSample.reset()`.
+
+## How it is organised
+
+```
+src/
+  app/              startup, routes, menu, feature list
+  features/         one folder per feature: auth, team, approvals, audit-log
+  shared/           buttons, tables, forms, styles, roles, time limits
+  sample-backend/   sample data and every rule; replaced by the real backend later
+eslint/             the rule that keeps these parts separate
+```
+
+## Add or remove a feature
+
+- **Add:** make a folder in `src/features/`, then add one line to `src/app/features.ts`.
+- **Remove:** delete its folder and its line in `src/app/features.ts`.
+
+`auth` cannot be removed. Features may not import from each other; `npm run lint` checks this.
+
+<!--
+More detail for developers. GitHub hides this part; open the file to read it.
+
+## Sample logins, in full
+
 Password for all three: `field-desk-2026`. The 6-digit code is always `417205`.
 
 | Email | Role | Recovery codes, one use each |
@@ -86,16 +119,7 @@ Add the ending to the address and press Enter.
 
 For the two sign-in states, fill in any email and password first. Sign out before opening them.
 
-## How it is organised
-
-```
-src/
-  app/              startup, routes, menu, feature list
-  features/         one folder per feature: auth, team, approvals, audit-log
-  shared/           buttons, tables, forms, styles, roles, time limits
-  sample-backend/   sample data and every rule; replaced by the real backend later
-eslint/             the rule that keeps these parts separate
-```
+## Code notes
 
 Every time and count limit is in `src/shared/limits.ts`.
 
@@ -117,3 +141,4 @@ Delete its folder and its line in `src/app/features.ts`. Nothing else refers to 
 ### Connect a real backend
 
 Rewrite each feature's `api.ts` to call it, then delete `src/sample-backend`. The real backend must enforce every rule itself: roles, the second Owner, the audit log, time limits and paused sign-in. The checks in the browser only help people; they protect nothing.
+-->
