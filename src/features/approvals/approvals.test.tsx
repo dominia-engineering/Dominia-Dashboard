@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { approveRequest, requestTeamChange, type NewTeamRequest } from '../../sample-backend';
-import { read, resetSampleData } from '../../sample-backend/store';
+import { read, resetSampleData, update } from '../../sample-backend/store';
 import { decideInAnotherTab, inAnotherTab, signInAs, waitingRequest } from '../../sample-backend/testing';
 import type { Role } from '../../shared/roles';
 import { CodeCancelled, SessionContext, type StaffSession } from '../../shared/session';
@@ -111,7 +111,19 @@ describe('waiting requests', () => {
     await userEvent.click(await button('Decided'));
     await userEvent.click(await button(/^Reset two-step/));
     await status('Cancelled');
-    expect(screen.getByText('Access for Lena was removed, so this request was cancelled.')).toBeVisible();
+    expect(screen.getByText(/^Cancelled, because access for Lena was removed or Tomas is no longer an Owner/)).toBeVisible();
+  });
+
+  it('warns before approving a reset that leaves fewer than two Owners who can sign in', async () => {
+    await ask('mira', { action: 'reset-sign-in', personId: 'tomas', reason: 'Lost phone' });
+    update((data) => data.people.forEach((person) => person.id === 'jon' && (person.role = 'Owner')));
+    open('jon');
+    await button('Approve the reset');
+    expect(screen.queryByText(/Fewer than two Owners/)).not.toBeInTheDocument();
+    update((data) => data.people.forEach((person) => person.id === 'jon' && (person.authenticatorLinked = false)));
+    window.dispatchEvent(new Event('focus'));
+    expect(await screen.findByText('Fewer than two Owners can sign in after this')).toBeVisible();
+    expect(await button('Approve the reset')).toBeVisible();
   });
 
   it('never swaps the open request when others arrive or are decided', async () => {

@@ -10,7 +10,9 @@ export type StaffStatus =
   | 'Reset link not sent'
   | 'Reset link expired'
   /** One of the first two Owners, before they linked an authenticator app. */
-  | 'Waiting for first sign-in';
+  | 'Waiting for first sign-in'
+  /** The same, after 24 hours: the technical team gives them a link. */
+  | 'First sign-in expired';
 
 export interface StaffRow {
   /** Null while an invite waits for approval: there is no person to open yet. */
@@ -43,6 +45,8 @@ export interface PersonDetails extends StaffRow {
   signIns: readonly { at: number; method: string }[];
   /** False until the person has joined. */
   hasSignInToReset: boolean;
+  /** Fewer than two Owners could sign in after a reset. It is still allowed. */
+  resetLeavesTooFewOwners: boolean;
   /** What a reset would replace. */
   signInSetup: string;
   waiting: WaitingRequest[];

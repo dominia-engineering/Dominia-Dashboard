@@ -35,6 +35,18 @@ export function Callout({ title, children, ...rest }: { title: string } & HTMLAt
   );
 }
 
+/** Before a sign-in reset that leaves nobody who can approve. Shown to the Owner who asks and the one who decides. */
+export function TooFewOwnersWarning({ name }: { name: string }) {
+  return (
+    <Callout title="Fewer than two Owners can sign in after this">
+      <Help>
+        Nobody can approve anything until {name} has set up sign-in again. If the link runs out first, the technical team has to
+        give a new one. If you can, make someone else an Owner first.
+      </Help>
+    </Callout>
+  );
+}
+
 /** The old value beside the new one. Used before and after every change. */
 export function ChangePreview({ oldValue, newValue }: { oldValue: string; newValue: string }) {
   return (

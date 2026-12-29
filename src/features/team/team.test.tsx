@@ -117,6 +117,21 @@ describe('a person', () => {
     );
   });
 
+  it('warns before a reset that leaves fewer than two Owners who can sign in, but allows it', async () => {
+    open('/team/people/tomas/reset-sign-in');
+    expect(await screen.findByText('Fewer than two Owners can sign in after this')).toBeVisible();
+    expect(screen.getByText(/Nobody can approve anything until Tomas has set up sign-in again/)).toBeVisible();
+    await userEvent.type(screen.getByLabelText('Reason (required)'), 'Lost phone');
+    await userEvent.click(screen.getByRole('button', { name: 'Send for approval' }));
+    expect(await screen.findByText(/Waiting for approval. Asked by Mira/)).toBeVisible();
+  });
+
+  it('does not warn about the reset of anyone else', async () => {
+    open('/team/people/jon/reset-sign-in');
+    await screen.findByLabelText('Reason (required)');
+    expect(screen.queryByText(/Fewer than two Owners/)).not.toBeInTheDocument();
+  });
+
   it('keeps other forms closed while a request is waiting', async () => {
     open('/team/people/lena/change-role');
     expect(await screen.findByText(/already waiting for approval/)).toBeVisible();

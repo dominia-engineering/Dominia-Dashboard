@@ -50,7 +50,10 @@ export function effectOf({ action, personName, email, role, hasJoined }: Approva
 /** What came of a request that is no longer waiting. */
 export function outcomeOf(request: ApprovalRequest): Text {
   if (request.status === 'cancelled') {
-    return { title: 'Nothing changed', help: `Access for ${request.personName} was removed, so this request was cancelled.` };
+    return {
+      title: 'Nothing changed',
+      help: `Cancelled, because access for ${request.personName} was removed or ${request.askedBy} is no longer an Owner. The audit log says which.`,
+    };
   }
   if (request.status !== 'approved') return { title: 'Nothing changed', help: `This request was ${request.status}.` };
   if (!request.isCurrent) {
