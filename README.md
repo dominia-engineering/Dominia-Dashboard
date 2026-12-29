@@ -12,6 +12,8 @@ You need Node 20.19 or newer, Docker, and the backend repository.
 2. Here: `npm install`, then `npm run dev`.
 3. Open http://localhost:5180 and sign in. Scan the QR code with an authenticator app on your phone.
 
+To try real staff logins, with the Supabase project for testing, start the backend with `npm run admin:real-login` instead. Set it up first: see "Sign in with the real test project" in the backend's `docs/ADMIN_API.md`.
+
 Invite and reset emails are written to `.admin-local/outbox.txt` in the backend. To act as two people at once, use a second browser or a private window: tabs share one sign-in.
 
 | Command | What it does |
