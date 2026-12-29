@@ -366,7 +366,7 @@ export function sendEmail(requestId: string): Promise<RequestView> {
     const link = liveLinkOf(data, request);
     if (!link) throw new ApiError('conflict', 'This link can no longer be used. Ask for a new one.');
     Object.assign(link, { token: crypto.randomUUID(), emailSent: !emailFails() });
-    addAudit(data, person, 'Sent the email again', request);
+    addAudit(data, person, 'Asked to send the email again', request);
     return request;
   });
 }

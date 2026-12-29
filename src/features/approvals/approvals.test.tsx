@@ -161,6 +161,7 @@ describe('the email with the link', () => {
 
     await userEvent.click(await button('Send again'));
     expect(await screen.findByRole('alert')).toHaveTextContent('The email was not sent this time either.');
+    expect(read().audit.at(-1)?.what).toMatch(/^Asked to send the email again: /);
     expect(await button('Send again')).toHaveAttribute('aria-disabled', 'false');
 
     showSample('');

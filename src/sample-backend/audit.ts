@@ -3,7 +3,7 @@ import { respond, showEmpty } from './simulate';
 import { read } from './store';
 import type { AuditEntry, Person, SampleData, TeamRequest } from './types';
 
-type Verb = 'Asked' | 'Asked to undo' | 'Approved' | 'Declined' | 'Withdrew' | 'Cancelled' | 'Sent the email again';
+type Verb = 'Asked' | 'Asked to undo' | 'Approved' | 'Declined' | 'Withdrew' | 'Cancelled' | 'Asked to send the email again';
 
 /** Writes down one step of a request. The store refuses any change to earlier entries. */
 export function addAudit(
