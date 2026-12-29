@@ -96,7 +96,7 @@ With `npm run admin:local` running in the backend:
 ## Rules worth knowing
 
 - Nobody approves their own request. You can withdraw it.
-- An Owner cannot approve or decline their own removal or role change, nor the undo of one. Another Owner decides. They can withdraw it if they asked for it.
+- An Owner cannot approve or decline their own removal or role change, nor the undo of one. Another Owner decides. They can withdraw it if they asked for it. They also cannot approve a request that would cancel a waiting removal or role change about them.
 - At least two active Owners must remain. A removal or role change that breaks this is refused when it is sent, and again when it is approved.
 - A removal can be sent while another request about the same person waits. If the removal is approved, the other request is cancelled.
 - Fewer than two Owners who can sign in after a reset: the page warns before asking and before approving, but allows it. If nobody can approve any more, the technical team runs `scripts/give-owner-link.mts` in the backend.

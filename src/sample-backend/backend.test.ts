@@ -700,6 +700,41 @@ describe('the same rules as the real backend after the security review', () => {
     await expect(backend.approveRequest(id)).rejects.toMatchObject({ code: 'conflict', message: expect.stringContaining('no longer an Owner') });
   });
 
+  describe.each(['remove-access', 'change-role'] as const)('R2: an approval that would cancel a waiting %s of the approver', (aboutTomas) => {
+    it.each(['remove-access', 'change-role'] as const)('is refused for them, not for another Owner: %s of the asker', async (aboutJon) => {
+      const change = (action: typeof aboutJon, personId: string) =>
+        action === 'change-role' ? { action, personId, role: 'Viewer' as const, reason: 'x' } : { action, personId, reason: 'x' };
+      const askBoth = async () => {
+        for (const id of ['jon', 'ravi']) makeOwner(id);
+        signInAs('jon');
+        const theirs = await backend.requestTeamChange(change(aboutTomas, 'tomas'));
+        signInAs('mira');
+        return { theirs, other: await backend.requestTeamChange(change(aboutJon, 'jon')) };
+      };
+      const { theirs, other } = await askBoth();
+
+      signInAs('tomas');
+      const { requests, audit, people } = read();
+      await expect(backend.approveRequest(other.id)).rejects.toMatchObject({
+        code: 'not-allowed',
+        message: expect.stringContaining('cancel a request about you'),
+      });
+      expect(read()).toMatchObject({ requests, audit, people });
+
+      // Once the request about them is decided, they may approve.
+      signInAs('ravi');
+      await backend.declineRequest(theirs.id);
+      signInAs('tomas');
+      await expect(backend.approveRequest(other.id)).resolves.toMatchObject({ status: 'approved' });
+
+      resetSampleData();
+      const again = await askBoth();
+      signInAs('ravi');
+      await expect(backend.approveRequest(again.other.id)).resolves.toMatchObject({ status: 'approved' });
+      expect(read().requests.find(({ id }) => id === again.theirs.id)).toMatchObject({ status: 'cancelled' });
+    });
+  });
+
   it('S9: the 10 minutes start when the code was entered, not at the end of linking', async () => {
     const first = await backend.signIn('mira@example.com', PASSWORD);
     const link = await backend.finishSignIn(first.pendingId, { kind: 'recovery', value: 'MIRA-1111' });

@@ -299,10 +299,16 @@ function apply(data: SampleData, request: TeamRequest, approver: Person): void {
   }
 }
 
-/** Closes waiting requests that make no sense after the one that is being approved. */
+/**
+ * Closes waiting requests that make no sense after the one that is being approved. Refuses the whole approval when
+ * one of them is about the approver's own access, or an Owner could stop their own removal this way.
+ */
 function cancel(data: SampleData, fits: (request: TeamRequest) => boolean, approved: TeamRequest, approver: Person, reason: string) {
   for (const other of data.requests) {
     if (other === approved || other.status !== 'waiting' || !fits(other)) continue;
+    if (isAboutOwnAccess(other, approver)) {
+      throw new ApiError('not-allowed', 'Approving this would cancel a request about you, so another Owner must decide it.');
+    }
     close(other, 'cancelled', approver);
     addAudit(data, approver, 'Cancelled', other, { reason });
   }
