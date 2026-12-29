@@ -1,3 +1,7 @@
 .old {
   color: var(--bone-muted);
 }
+
+.extent {
+  outline: none;
+}

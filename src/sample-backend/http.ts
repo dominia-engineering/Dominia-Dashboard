@@ -5,7 +5,7 @@ import * as backend from './index';
  * as in its docs/ADMIN_API.md. A call the real one would refuse is refused here too.
  */
 export async function answer(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
-  const path = new URL(String(input), window.location.origin).pathname;
+  const { pathname: path, searchParams } = new URL(String(input), window.location.origin);
   const { method = 'GET', headers, credentials, body } = init;
   if (credentials !== 'include') return refuse(401, 'signed-out', 'The call did not send the cookie.');
   if (method === 'POST' && (new Headers(headers).get('content-type') !== 'application/json' || typeof body !== 'string')) {
@@ -16,7 +16,7 @@ export async function answer(input: RequestInfo | URL, init: RequestInit = {}): 
   const work = ROUTES[route];
   if (!work) return refuse(404, 'not-found', `No such address: ${route}`);
   try {
-    const result = await work(typeof body === 'string' ? JSON.parse(body) : {}, decodeURIComponent(id));
+    const result = await work(typeof body === 'string' ? JSON.parse(body) : {}, decodeURIComponent(id), searchParams);
     return result === undefined ? new Response(null, { status: 204 }) : Response.json(result);
   } catch (error) {
     if (!(error instanceof Error && 'code' in error)) throw error;
@@ -36,7 +36,7 @@ const withSetup = (next: backend.NextStep | null) =>
 
 // The bodies are read as they come: a wrong one makes the test that sent it fail.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const ROUTES: Record<string, (body: any, id: string) => Promise<unknown>> = {
+const ROUTES: Record<string, (body: any, id: string, query: URLSearchParams) => Promise<unknown>> = {
   'GET /admin/auth/session': () => backend.getSession(),
   'POST /admin/auth/keep-active': () => backend.keepSessionActive(),
   'POST /admin/auth/sign-out': () => backend.signOut(),
@@ -63,5 +63,5 @@ const ROUTES: Record<string, (body: any, id: string) => Promise<unknown>> = {
   'POST /admin/approvals/:id/withdraw': (_, id) => backend.withdrawRequest(id),
   'POST /admin/approvals/:id/undo': ({ reason }, id) => backend.requestUndo(id, reason),
   'POST /admin/approvals/:id/send-email': (_, id) => backend.sendEmail(id),
-  'GET /admin/audit-log': () => backend.listAuditEntries(),
+  'GET /admin/audit-log': (_, __, query) => backend.listAuditEntries(query.get('before')),
 };

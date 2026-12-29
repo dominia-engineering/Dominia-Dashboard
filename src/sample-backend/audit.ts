@@ -39,11 +39,17 @@ export function addEvent(data: SampleData, who: Person | null, what: string, rea
   });
 }
 
-/** Newest first. */
-export function listAuditEntries(): Promise<readonly AuditEntry[]> {
+/** The most entries in one answer, as in the real backend. */
+const PAGE = 500;
+
+/** Newest first. With `before`, the ones older than that entry. */
+export function listAuditEntries(before: string | null = null): Promise<readonly AuditEntry[]> {
   return respond('page data', () => {
     const data = read();
     requireRole(data, ['Owner']);
-    return showEmpty() ? [] : data.audit.toReversed();
+    if (showEmpty()) return [];
+    const entries = data.audit.toReversed();
+    const start = before === null ? 0 : entries.findIndex(({ id }) => id === before) + 1;
+    return entries.slice(start, start + PAGE);
   });
 }
