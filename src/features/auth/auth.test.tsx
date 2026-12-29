@@ -17,10 +17,11 @@ function Inside() {
 }
 
 function Greeting() {
-  const { person, withFreshCode } = useSession();
+  const { person, signOut, withFreshCode } = useSession();
   return (
     <>
       <p>Hello {person.name}</p>
+      <button onClick={signOut}>Sign out</button>
       <button
         onClick={() =>
           void withFreshCode(() => requestTeamChange({ action: 'remove-access', personId: 'nia', reason: 'Left' })).catch(
@@ -336,6 +337,51 @@ describe('time limits on screen', () => {
     expect(button('Send')).toHaveFocus();
     expect(read().requests).toHaveLength(1);
   });
+});
+
+it('says so when signing out got no answer, and signs out on Try again', async () => {
+  signInAs('mira');
+  open();
+  await screen.findByText('Hello Mira');
+  const answer = window.fetch;
+  vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+  fireEvent.click(button('Sign out'));
+  expect(await screen.findByRole('dialog', { name: 'You are still signed in' })).toBeInTheDocument();
+  expect(screen.getByText('Hello Mira')).toBeInTheDocument();
+  vi.stubGlobal('fetch', answer);
+  fireEvent.click(button('Try again'));
+  expect(await screen.findByLabelText('Work email')).toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+it('does not bring an old code question back after signing in again', async () => {
+  signInAs('mira');
+  update((data) => data.sessions.forEach((session) => (session.lastCodeAt = 0)));
+  open();
+  await screen.findByText('Hello Mira');
+  fireEvent.click(button('Send'));
+  await screen.findByRole('dialog', { name: 'Enter your code' });
+  update((data) => data.sessions.forEach((session) => (session.ended = 'time-limit')));
+  window.dispatchEvent(new Event('focus'));
+  await enterPassword();
+  await userEvent.type(await screen.findByLabelText('From your authenticator app'), '417205{Enter}');
+  expect(await screen.findByText('Hello Mira')).toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+it('goes to sign-in when saving the recovery codes took too long, because the app is already linked', async () => {
+  open('/join/sample-invite');
+  await userEvent.click(await screen.findByRole('button', { name: 'Set up account' }));
+  await userEvent.type(screen.getByLabelText('New password'), 'a long password');
+  await userEvent.type(screen.getByLabelText('Repeat the password'), 'a long password');
+  await userEvent.click(button('Continue'));
+  await userEvent.type(await screen.findByLabelText('From your authenticator app'), '417205');
+  await userEvent.click(button('Link app'));
+  await screen.findByRole('heading', { name: 'Save your recovery codes' });
+  update((data) => data.pending.forEach((pending) => (pending.createdAt = 0)));
+  await userEvent.click(screen.getByLabelText('I have saved these'));
+  await userEvent.click(button('Open the dashboard'));
+  expect(await screen.findByRole('heading', { name: 'Staff sign-in' })).toBeVisible();
 });
 
 it('signs a removed person out at once, with no next step', async () => {
