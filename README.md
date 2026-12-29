@@ -26,13 +26,10 @@ Invite and reset emails are written to `.admin-local/outbox.txt` in the backend.
 
 ## Put it online
 
-The browser's sign-in cookie works only when the dashboard and the backend share one site. Choose one:
+All steps, also those for the backend, are in the backend's `docs/ADMIN_GO_LIVE.md`, with examples for two hosts. For this website:
 
-- **One address:** the dashboard's host passes `/admin` on to the backend. Nothing to set.
-- **Two addresses of one site,** such as `dashboard.example.com` and `api.example.com`: build with `VITE_ADMIN_API_URL=https://api.example.com`.
-
-In both cases:
-
+- **Use two addresses of one domain,** such as `dashboard.example.com` for this website and `api.example.com` for the backend. The sign-in cookie works only then. Build with `VITE_ADMIN_API_URL=https://api.example.com`.
+- Do not let this website's host pass `/admin` on to the backend. The backend could then take that host for the caller, so all staff would share one sign-in limit, and a stranger could use it up.
 - The backend setting `ADMIN_DASHBOARD_URL` must be the exact address of this website.
 - The host must answer every other address with `index.html`, so that links such as `/join` open. The secret of an emailed link comes after a `#`, so the host never receives it.
 - The host must use HTTPS and send these headers with every answer:
@@ -46,7 +43,7 @@ In both cases:
 
 - Publish only the `dist/` folder of a build that passed its check.
 
-Never add a Supabase key here. What the backend needs is in its `docs/ADMIN_API.md`.
+Never add a Supabase key here. What the backend needs is in its `docs/ADMIN_GO_LIVE.md`.
 
 ## How it is organised
 
