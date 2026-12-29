@@ -20,10 +20,11 @@ it.each([
   ['features/team/TeamPage.tsx', "export * from '../auth/index';", 'must not import the "auth" feature'],
   ['features/team/TeamPage.tsx', "import('../auth');", 'must not import the "auth" feature'],
   ['features/team/team.test.tsx', "import '../auth';", 'must not import the "auth" feature'],
-  ['features/team/TeamPage.tsx', "import '../../sample-backend';", 'api.ts may import the sample backend'],
-  ['features/team/pages/api.ts', "import '../../../sample-backend';", 'api.ts may import the sample backend'],
-  ['app/App.tsx', "import '../sample-backend';", 'api.ts may import the sample backend'],
-  ['shared/session.ts', "import '../sample-backend';", 'api.ts may import the sample backend'],
+  ['features/team/TeamPage.tsx', "import '../../sample-backend';", 'Only tests may import the sample backend'],
+  ['features/team/pages/api.ts', "import '../../../sample-backend';", 'Only tests may import the sample backend'],
+  ['features/team/api.ts', "import '../../sample-backend';", 'Only tests may import the sample backend'],
+  ['app/App.tsx', "import '../sample-backend';", 'Only tests may import the sample backend'],
+  ['shared/session.ts', "import '../sample-backend';", 'Only tests may import the sample backend'],
   ['shared/session.ts', "import '../features/auth';", 'Shared code must not import a feature'],
   ['shared/session.ts', "import '/src/features/auth';", 'Shared code must not import a feature'],
   ['features/team/TeamPage.tsx', "import '../../app/features';", 'must not import from app'],
@@ -33,7 +34,7 @@ it.each([
 });
 
 it.each([
-  ['features/team/api.ts', "import '../../sample-backend';"],
+  ['test-setup.ts', "import './sample-backend/http';"],
   ['features/team/team.test.tsx', "import '../../sample-backend/testing';"],
   ['features/team/TeamPage.tsx', "import './api'; import '../../shared/session'; import 'react';"],
   ['app/App.tsx', "import '../features/auth';"],

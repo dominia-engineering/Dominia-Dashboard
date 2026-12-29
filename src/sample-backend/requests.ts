@@ -5,7 +5,7 @@ import { addAudit } from './audit';
 import { cleanEmail, findByEmail } from './credentials';
 import { SIGN_IN_RESET, SIGN_IN_SET_UP } from './seed';
 import { endSessions, requireFreshCode, requireRole } from './sessions';
-import { respond, showEmpty } from './simulate';
+import { emailFails, respond, showEmpty } from './simulate';
 import { read, update } from './store';
 import type { Invite, Person, SampleData, Session, TeamRequest } from './types';
 
@@ -20,6 +20,8 @@ export interface RequestView extends TeamRequest {
   isCurrent: boolean;
   /** Whether "Undo this change" fits, or must wait for another request about the same person. */
   undo: 'possible' | 'blocked' | null;
+  /** The email with the invite or reset link. Null when there is no link that still works. */
+  linkEmail: 'sent' | 'not-sent' | null;
 }
 
 function required(value: string, what: string): string {
@@ -209,7 +211,7 @@ function findRequest(data: SampleData, requestId: string): TeamRequest {
   return request;
 }
 
-function addLink(data: SampleData, personId: string, kind: Invite['kind']): void {
+function addLink(data: SampleData, personId: string, kind: Invite['kind'], requestId: string): void {
   // A new link replaces the earlier one, which stops working.
   data.invites = data.invites.filter((invite) => invite.personId !== personId);
   data.invites.push({
@@ -218,6 +220,8 @@ function addLink(data: SampleData, personId: string, kind: Invite['kind']): void
     personId,
     expiresAt: Date.now() + LIMITS.inviteLifetimeMs,
     used: false,
+    requestId,
+    emailSent: !emailFails(),
   });
 }
 
@@ -244,7 +248,7 @@ function apply(data: SampleData, request: TeamRequest, approver: Person): void {
       recoveryCodes: [],
       signIns: [],
     });
-    addLink(data, id, 'join');
+    addLink(data, id, 'join', request.id);
     return;
   }
 
@@ -264,7 +268,7 @@ function apply(data: SampleData, request: TeamRequest, approver: Person): void {
       person.recoveryCodes = [];
       // Someone halfway through signing in must not finish with the old password.
       data.pending = data.pending.filter((pending) => pending.personId !== person.id);
-      addLink(data, person.id, 'reset');
+      addLink(data, person.id, 'reset', request.id);
       endSessions(data, person.id, 'sign-in-reset');
       return;
     case 'remove-access':
@@ -346,7 +350,25 @@ const canBeUndone = (data: SampleData, request: TeamRequest) => request.action =
 function toView(data: SampleData, request: TeamRequest, you: Person): RequestView {
   let undo: RequestView['undo'] = null;
   if (canBeUndone(data, request)) undo = waitingAbout(data, request.email).length > 0 ? 'blocked' : 'possible';
-  return { ...request, askedByYou: request.askedById === you.id, isCurrent: isCurrent(data, request), undo };
+  const link = liveLinkOf(data, request);
+  const linkEmail = link ? (link.emailSent ? 'sent' : 'not-sent') : null;
+  return { ...request, askedByYou: request.askedById === you.id, isCurrent: isCurrent(data, request), undo, linkEmail };
+}
+
+const liveLinkOf = (data: SampleData, request: TeamRequest): Invite | undefined =>
+  data.invites.find((invite) => invite.requestId === request.id && !invite.used && invite.expiresAt > Date.now());
+
+/** Emails a new link. The old one stops working, and the 24 hours do not start again. */
+export function sendEmail(requestId: string): Promise<RequestView> {
+  return asOwner((data, person, session) => {
+    requireFreshCode(session);
+    const request = findRequest(data, requestId);
+    const link = liveLinkOf(data, request);
+    if (!link) throw new ApiError('conflict', 'This link can no longer be used. Ask for a new one.');
+    Object.assign(link, { token: crypto.randomUUID(), emailSent: !emailFails() });
+    addAudit(data, person, 'Sent the email again', request);
+    return request;
+  });
 }
 
 /**

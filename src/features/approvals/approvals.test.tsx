@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { approveRequest, requestTeamChange, type NewTeamRequest } from '../../sample-backend';
 import { read, resetSampleData } from '../../sample-backend/store';
 import { decideInAnotherTab, inAnotherTab, signInAs, waitingRequest } from '../../sample-backend/testing';
@@ -148,6 +148,50 @@ describe('waiting requests', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(waitingRequest('Lena').status).toBe('waiting');
   });
+});
+
+describe('the email with the link', () => {
+  it('says when it was not sent, sends it again, and says that it went', async () => {
+    showSample('email-fails');
+    open('mira');
+    await userEvent.click(await button('Approve the reset'));
+    expect(await screen.findByText('The email was not sent')).toBeVisible();
+    expect(screen.getByText(/Lena has no link yet. Send it again to lena@example.com. It can be used for 2[34] hours more./)).toBeVisible();
+    const before = read().invites.at(-1)?.token;
+
+    await userEvent.click(await button('Send again'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('The email was not sent this time either.');
+    expect(await button('Send again')).toHaveAttribute('aria-disabled', 'false');
+
+    showSample('');
+    await userEvent.click(await button('Send again'));
+    expect(await screen.findByText('The email was sent')).toBeVisible();
+    expect(screen.getByRole('heading', { level: 2 })).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Send again' })).not.toBeInTheDocument();
+    expect(read().invites.at(-1)).toMatchObject({ emailSent: true });
+    expect(read().invites.at(-1)?.token).not.toBe(before);
+  });
+
+  it('offers nothing when it was sent', async () => {
+    open('mira');
+    await userEvent.click(await button('Approve the reset'));
+    await status('Approved');
+    expect(screen.queryByText(/The email was/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Send again' })).not.toBeInTheDocument();
+  });
+});
+
+it('does not say that nothing changed when the answer was lost', async () => {
+  open('mira');
+  const approve = await button('Approve the reset');
+  const answer = window.fetch;
+  vi.stubGlobal('fetch', (url: string, init: RequestInit) =>
+    init.method === 'POST' ? Promise.reject(new TypeError('Failed to fetch')) : answer(url, init),
+  );
+  await userEvent.click(approve);
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent('this may or may not have been saved. Check before you try again.');
+  expect(alert).not.toHaveTextContent('Nothing changed');
 });
 
 describe('undo', () => {

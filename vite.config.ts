@@ -1,11 +1,15 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
+/** Where `npm run dev` and `npm run preview` pass /admin on to: `npm run admin:local` in the backend. */
+const proxy = { '/admin': process.env.ADMIN_BACKEND ?? 'http://127.0.0.1:3100' };
+/** The backend accepts calls from this address only: its setting ADMIN_DASHBOARD_URL. */
+const address = { host: 'localhost', port: 5180, strictPort: true, proxy };
+
 export default defineConfig({
   plugins: [react()],
-  // localhost only: this version has no real sign-in and must not be reachable from outside.
-  server: { host: 'localhost', port: 5180, strictPort: true },
-  preview: { host: 'localhost', port: 5181, strictPort: true },
+  server: address,
+  preview: address,
   test: {
     pool: 'threads',
     testTimeout: 20_000,
@@ -15,7 +19,7 @@ export default defineConfig({
         test: {
           name: 'rules',
           environment: 'node',
-          include: ['eslint/*.test.js', 'src/shared/*.test.ts', 'src/app/*.test.ts'],
+          include: ['eslint/*.test.js', 'scripts/*.test.js', 'src/shared/format-time.test.ts', 'src/app/*.test.ts'],
         },
       },
       {
@@ -23,7 +27,7 @@ export default defineConfig({
         test: {
           name: 'screens',
           environment: 'jsdom',
-          include: ['src/**/*.test.tsx', 'src/sample-backend/*.test.ts'],
+          include: ['src/**/*.test.tsx', 'src/**/api*.test.ts', 'src/sample-backend/*.test.ts'],
           setupFiles: ['./src/test-setup.ts'],
         },
       },

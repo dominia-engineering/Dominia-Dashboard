@@ -24,6 +24,9 @@ export interface Invite {
   personId: string;
   expiresAt: number;
   used: boolean;
+  /** The approved request it belongs to. */
+  requestId: string | null;
+  emailSent: boolean;
 }
 
 export type SessionEnd = 'idle' | 'time-limit' | 'removed' | 'sign-in-reset' | 'signed-out';

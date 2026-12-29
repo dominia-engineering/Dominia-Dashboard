@@ -39,7 +39,7 @@ export function RequestDetails({ request, related, now }: RequestDetailsProps) {
       {status === 'waiting' ? (
         <WaitingDetails request={request} related={related} onDeciding={(deciding) => (decidedHere.current = deciding)} />
       ) : (
-        <DecidedDetails request={request} now={now} onUndoClosed={() => heading.current?.focus()} />
+        <DecidedDetails request={request} now={now} onDone={() => heading.current?.focus()} />
       )}
     </section>
   );

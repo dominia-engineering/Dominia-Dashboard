@@ -4,6 +4,8 @@ import type { SessionInfo } from './types';
 export interface Auth {
   /** Null while the first check is running. */
   session: SessionInfo | null;
+  /** True when that first check got no answer. */
+  failed: boolean;
   /** Asks the backend again who is signed in. */
   refresh: () => Promise<void>;
 }

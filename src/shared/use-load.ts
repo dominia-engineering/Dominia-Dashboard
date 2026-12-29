@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { hasCode } from './api-error';
 
 export type Loaded<T> =
   | { status: 'loading' }
@@ -13,6 +14,7 @@ interface Result<T> {
 
 /**
  * Loads data for a page and loads it again, without a flash, whenever `subscribe` reports a change.
+ * When such a later load gets no answer, the page keeps what it has: a half-written form must not vanish.
  * `load` and `subscribe` must keep the same identity between renders.
  */
 export function useLoad<T>(load: () => Promise<T>, subscribe?: (onChange: () => void) => () => void): Loaded<T> {
@@ -26,7 +28,12 @@ export function useLoad<T>(load: () => Promise<T>, subscribe?: (onChange: () => 
       const mine = ++latest;
       const finish = (outcome: Result<T>['outcome']) => {
         // An older answer must not replace a newer one.
-        if (mine === latest) setResult({ load, attempt, outcome });
+        if (mine !== latest) return;
+        const lost = 'error' in outcome && (hasCode(outcome.error, 'no-answer') || hasCode(outcome.error, 'unavailable'));
+        setResult((current) => {
+          const hasData = current?.load === load && current.attempt === attempt && 'data' in current.outcome;
+          return lost && hasData ? current : { load, attempt, outcome };
+        });
       };
       load().then(
         (data) => finish({ data }),

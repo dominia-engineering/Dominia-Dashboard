@@ -1,20 +1,27 @@
-/** Every sign-in call to the backend. Replace the bodies when the real backend exists. */
-import * as backend from '../../sample-backend';
-import type { Invite, NextStep, Proof, SessionInfo } from './types';
+/** Every sign-in call to the backend. The session is a cookie that only the browser and the backend see. */
+import { get, onRefresh, onSessionDoubt, send } from '../../shared/api-client';
+import type { Invite, LinkStep, NextStep, Proof, SessionInfo } from './types';
 
-export const getSession = (): Promise<SessionInfo> => backend.getSession();
-export const onSessionChange = (listener: () => void): (() => void) => backend.subscribe(listener);
-export const keepSessionActive = (): Promise<void> => backend.keepSessionActive();
-export const signOut = (): Promise<void> => backend.signOut();
-export const confirmCode = (proof: Proof): Promise<void> => backend.confirmCode(proof);
+export const getSession = (): Promise<SessionInfo> => get('/auth/session');
+export const keepSessionActive = (): Promise<void> => send('/auth/keep-active');
+export const signOut = (): Promise<void> => send('/auth/sign-out');
+export const confirmCode = (proof: Proof): Promise<void> => send('/auth/confirm-code', { proof });
 
-export const signIn = (email: string, password: string): Promise<NextStep> => backend.signIn(email, password);
+export function onSessionChange(listener: () => void): () => void {
+  const stops = [onRefresh(listener), onSessionDoubt(listener)];
+  return () => stops.forEach((stop) => stop());
+}
+
+export const signIn = (email: string, password: string): Promise<NextStep> => send('/auth/sign-in', { email, password });
 /** Signs in, or returns the step to link a new phone after a recovery code. */
-export const finishSignIn = (pendingId: string, proof: Proof): Promise<NextStep | null> =>
-  backend.finishSignIn(pendingId, proof);
+export const finishSignIn = async (pendingId: string, proof: Proof): Promise<NextStep | null> =>
+  (await send<{ next: NextStep | null }>('/auth/verify-code', { pendingId, proof })).next;
 
-export const openInvite = (token: string): Promise<Invite> => backend.openInvite(token);
-export const acceptInvite = (token: string, password: string): Promise<NextStep> => backend.acceptInvite(token, password);
-export const linkAuthenticator = (pendingId: string, code: string): Promise<string[]> =>
-  backend.linkAuthenticator(pendingId, code);
-export const finishLinking = (pendingId: string): Promise<void> => backend.finishLinking(pendingId);
+export const openInvite = (token: string): Promise<Invite> => send('/auth/open-invite', { token });
+export const acceptInvite = (token: string, password: string): Promise<LinkStep> =>
+  send('/auth/accept-invite', { token, password });
+export const linkAuthenticator = async (pendingId: string, code: string): Promise<string[]> =>
+  (await send<{ recoveryCodes: string[] }>('/auth/link-authenticator', { pendingId, code })).recoveryCodes;
+export async function finishLinking(pendingId: string): Promise<void> {
+  await send('/auth/finish-linking', { pendingId });
+}

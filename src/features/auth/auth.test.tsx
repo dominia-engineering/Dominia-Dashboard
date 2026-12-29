@@ -124,6 +124,47 @@ describe('sign-in', () => {
     expect(await screen.findByText('Hello Mira')).toBeVisible();
   });
 
+  it('shows the QR code and the key, in groups that are easy to type', async () => {
+    open();
+    await enterPassword();
+    await userEvent.click(await screen.findByRole('button', { name: 'Lost your phone?' }));
+    await userEvent.type(screen.getByLabelText('Recovery code'), 'MIRA-1111{Enter}');
+    expect(await screen.findByRole('img', { name: /QR code/ })).toHaveAttribute('src', expect.stringMatching(/^data:image/));
+    expect(screen.getByText('SAMP LEKE YFOR TEST')).toBeVisible();
+  });
+
+  it('does not speak of a lost phone at the first sign-in of an Owner', async () => {
+    const answer = window.fetch;
+    vi.stubGlobal('fetch', (url: string, init: RequestInit) =>
+      url.endsWith('/sign-in')
+        ? Promise.resolve(Response.json({ pendingId: 'p', step: 'link', qrCode: 'data:image/png,', setupKey: 'KEY' }))
+        : answer(url, init),
+    );
+    open();
+    await enterPassword();
+    expect(await screen.findByRole('heading', { name: 'Link your authenticator app' })).toBeVisible();
+    expect(screen.queryByText(/You used a recovery code/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['signed-out', /You were signed out/, 'status'],
+    ['conflict', /already linked.*ask an Owner for a reset/, 'alert'],
+    ['invalid', /The backend says why/, 'alert'],
+  ])('explains %s while linking an app', async (code, text, role) => {
+    const answer = window.fetch;
+    vi.stubGlobal('fetch', (url: string, init: RequestInit) =>
+      url.endsWith('/link-authenticator')
+        ? Promise.resolve(Response.json({ error: { code, message: 'The backend says why.' } }, { status: 400 }))
+        : answer(url, init),
+    );
+    open();
+    await enterPassword();
+    await userEvent.click(await screen.findByRole('button', { name: 'Lost your phone?' }));
+    await userEvent.type(screen.getByLabelText('Recovery code'), 'MIRA-1111{Enter}');
+    await userEvent.type(await screen.findByLabelText('From your authenticator app'), '417205{Enter}');
+    expect(await screen.findByRole(role)).toHaveTextContent(text);
+  });
+
   it('says what to do about a forgotten password', async () => {
     open();
     expect(await screen.findByText('Forgot your password? Ask an Owner for a reset.')).toBeVisible();
@@ -225,6 +266,26 @@ describe('time limits on screen', () => {
     expect(screen.getByRole('dialog', { name: 'Are you still there?' })).toBeInTheDocument();
     await pass(2 * MINUTE);
     expect(screen.getByRole('status')).toHaveTextContent('You were signed out to keep the dashboard safe.');
+  });
+
+  it('signs out by itself at the end when the backend does not answer', async () => {
+    open();
+    await screen.findByText('Hello Mira');
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+    await pass(29 * MINUTE);
+    expect(screen.getByText('Hello Mira')).toBeInTheDocument();
+    await pass(2 * MINUTE);
+    expect(screen.getByRole('status')).toHaveTextContent('You were signed out to keep the dashboard safe.');
+  });
+
+  it('never keeps someone signed in by loading pages', async () => {
+    open();
+    await screen.findByText('Hello Mira');
+    const before = read().sessions.at(-1)?.lastActiveAt;
+    await pass(10 * MINUTE);
+    window.dispatchEvent(new Event('focus'));
+    await pass(MINUTE);
+    expect(read().sessions.at(-1)?.lastActiveAt).toBe(before);
   });
 
   it('stays signed in when asked to', async () => {

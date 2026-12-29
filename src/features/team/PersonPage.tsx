@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { fullTime, timeLeft } from '../../shared/format-time';
 import { ButtonLink } from '../../shared/ui/Button';
 import { Actions, Callout, Facts, Help, PageHeader, Panel, Split, Tag } from '../../shared/ui/Layout';
 import { EmptyMessage, LoadingMessage } from '../../shared/ui/StateMessage';
 import { Table, TimeCell } from '../../shared/ui/Table';
+import { useNow } from '../../shared/use-now';
 import { PersonProblem } from './PersonProblem';
 import type { PersonDetails } from './types';
 import { usePerson } from './usePerson';
@@ -22,7 +23,7 @@ export function PersonPage() {
 }
 
 function Details({ person }: { person: PersonDetails }) {
-  const [now] = useState(() => Date.now());
+  const now = useNow();
   const facts: [string, ReactNode][] = [
     ['Role', person.role],
     ['Status', <Tag key="status">{person.status}</Tag>],
@@ -32,11 +33,17 @@ function Details({ person }: { person: PersonDetails }) {
     const label = person.hasSignInToReset ? 'Reset link' : 'Invite';
     facts.push([label, person.linkExpiresAt > now ? `Expires in ${timeLeft(person.linkExpiresAt, now)}` : 'Expired']);
   }
+  const notSent = person.status === 'Invite not sent' || person.status === 'Reset link not sent';
   return (
     <>
       <Split>
         <Panel title="Access">
           <Facts items={facts} />
+          {notSent && (
+            <Callout title="The email was not sent">
+              <Help>{person.name} has no link yet. To send it again, open Approvals, then Decided.</Help>
+            </Callout>
+          )}
         </Panel>
         <Panel title="Actions">
           <PersonActions person={person} now={now} />

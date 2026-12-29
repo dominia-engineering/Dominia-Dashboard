@@ -22,5 +22,7 @@ export function addSampleInvite(data: SampleData): void {
     // One hour already used, so the page reads "Invite expires in 23 hours", as in the design plan.
     expiresAt: Date.now() + LIMITS.inviteLifetimeMs - 60 * 60_000 + 1000,
     used: false,
+    requestId: null,
+    emailSent: true,
   });
 }

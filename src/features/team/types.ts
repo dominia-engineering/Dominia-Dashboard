@@ -1,6 +1,16 @@
 import type { Role } from '../../shared/roles';
 
-export type StaffStatus = 'Active' | 'Waiting for approval' | 'Invite sent' | 'Invite expired' | 'Reset link sent' | 'Reset link expired';
+export type StaffStatus =
+  | 'Active'
+  | 'Waiting for approval'
+  | 'Invite sent'
+  | 'Invite not sent'
+  | 'Invite expired'
+  | 'Reset link sent'
+  | 'Reset link not sent'
+  | 'Reset link expired'
+  /** One of the first two Owners, before they linked an authenticator app. */
+  | 'Waiting for first sign-in';
 
 export interface StaffRow {
   /** Null while an invite waits for approval: there is no person to open yet. */

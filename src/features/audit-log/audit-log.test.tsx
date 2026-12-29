@@ -1,9 +1,9 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import { requestTeamChange } from '../../sample-backend';
-import { resetSampleData } from '../../sample-backend/store';
+import { read, resetSampleData } from '../../sample-backend/store';
 import { decideInAnotherTab, signInAs, waitingRequest } from '../../sample-backend/testing';
 import AuditLogFeature from './index';
 
@@ -73,6 +73,14 @@ it.each([
   open();
   expect(await screen.findByRole(role)).toHaveTextContent(text);
   expect(screen.getByRole('columnheader', { name: 'New value' })).toBeVisible();
+});
+
+it('says when older entries are not shown', async () => {
+  const [entry] = read().audit;
+  const many = Array.from({ length: 500 }, (_, index) => ({ ...entry, id: String(index) }));
+  vi.stubGlobal('fetch', async () => Response.json(many));
+  open();
+  expect(await screen.findByText(/This page shows the newest 500./)).toBeVisible();
 });
 
 it('says why it is empty', async () => {

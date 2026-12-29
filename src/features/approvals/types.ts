@@ -28,4 +28,6 @@ export interface ApprovalRequest {
   isCurrent: boolean;
   /** 'blocked' while another request about the same person waits. */
   undo: 'possible' | 'blocked' | null;
+  /** The email with the invite or reset link. Null when there is no link that still works. */
+  linkEmail: 'sent' | 'not-sent' | null;
 }

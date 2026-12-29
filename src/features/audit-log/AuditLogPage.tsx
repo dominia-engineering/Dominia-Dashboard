@@ -45,7 +45,10 @@ export function AuditLogPage() {
           </tr>
         ))}
       </Table>
-      <Help>Entries can be added but never changed.</Help>
+      <Help>
+        Entries can be added but never changed.
+        {entries.length >= api.MOST_ENTRIES && ` This page shows the newest ${api.MOST_ENTRIES}.`}
+      </Help>
     </>
   );
 }

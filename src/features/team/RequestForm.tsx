@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { whyItFailed } from '../../shared/api-error';
+import { changeFailed } from '../../shared/api-error';
 import { CodeCancelled, useSession } from '../../shared/session';
 import { Button, ButtonLink } from '../../shared/ui/Button';
 import { focusFirstError, FormError, TextArea } from '../../shared/ui/Fields';
@@ -46,7 +46,7 @@ export function RequestForm({ children, oldValue, newValue, affected, cancelTo, 
       await withFreshCode(() => api.sendForApproval(change));
       onSent();
     } catch (error) {
-      if (!(error instanceof CodeCancelled)) setProblem(whyItFailed(error));
+      if (!(error instanceof CodeCancelled)) setProblem(changeFailed('Your request was not sent.', error));
     } finally {
       sending.current = false;
       setBusy(false);
@@ -72,7 +72,7 @@ export function RequestForm({ children, oldValue, newValue, affected, cancelTo, 
           />
           {problem && (
             <FormError>
-              <span>Your request was not sent. {problem} Nothing changed.</span>
+              <span>{problem}</span>
             </FormError>
           )}
           <Actions>

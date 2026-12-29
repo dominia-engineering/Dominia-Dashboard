@@ -6,7 +6,15 @@ import { respond, showEmpty } from './simulate';
 import { read } from './store';
 import type { Person, SampleData, SignIn } from './types';
 
-export type StaffStatus = 'Active' | 'Waiting for approval' | 'Invite sent' | 'Invite expired' | 'Reset link sent' | 'Reset link expired';
+export type StaffStatus =
+  | 'Active'
+  | 'Waiting for approval'
+  | 'Invite sent'
+  | 'Invite not sent'
+  | 'Invite expired'
+  | 'Reset link sent'
+  | 'Reset link not sent'
+  | 'Reset link expired';
 
 export interface StaffRow {
   /** Null while an invite is still waiting for approval: there is no person to open yet. */
@@ -48,9 +56,11 @@ function statusOf(data: SampleData, person: Person): StaffStatus {
   if (waitingAbout(data, person.email).length > 0) return 'Waiting for approval';
   if (person.state === 'active') {
     if (person.authenticatorLinked) return 'Active';
-    return hasLiveLink(data, person) ? 'Reset link sent' : 'Reset link expired';
+    if (!hasLiveLink(data, person)) return 'Reset link expired';
+    return inviteOf(data, person.id)?.emailSent ? 'Reset link sent' : 'Reset link not sent';
   }
-  return hasLiveInvite(data, person) ? 'Invite sent' : 'Invite expired';
+  if (!hasLiveInvite(data, person)) return 'Invite expired';
+  return inviteOf(data, person.id)?.emailSent ? 'Invite sent' : 'Invite not sent';
 }
 
 function toRow(data: SampleData, person: Person, you: Person): StaffRow & { id: string } {

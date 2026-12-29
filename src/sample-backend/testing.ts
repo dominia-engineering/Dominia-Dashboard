@@ -25,7 +25,7 @@ export function waitingRequest(personName: string, action?: TeamAction) {
 
 /**
  * Does something the way another Owner would in a second tab: its own copy of the backend and
- * its own session. This tab only hears about it through the browser's storage event.
+ * its own session. This tab hears about it when the person comes back to it.
  */
 export async function inAnotherTab(ownerId: string, work: (backend: typeof import('./index')) => Promise<unknown>) {
   const mine = sessionCookie.get();
@@ -38,6 +38,9 @@ export async function inAnotherTab(ownerId: string, work: (backend: typeof impor
   else sessionCookie.clear();
   await working;
   window.dispatchEvent(new StorageEvent('storage', { key: null }));
+  // The person comes back to this tab, and its pages load again a moment later.
+  window.dispatchEvent(new Event('focus'));
+  await new Promise((resolve) => setTimeout(resolve, 100));
 }
 
 export const decideInAnotherTab = (ownerId: string, requestId: string, decision: 'approve' | 'decline') =>

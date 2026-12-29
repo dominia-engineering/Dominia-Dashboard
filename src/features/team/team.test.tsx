@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { read, resetSampleData } from '../../sample-backend/store';
-import { decideInAnotherTab, signInAs, waitingRequest } from '../../sample-backend/testing';
+import { decideInAnotherTab, inAnotherTab, signInAs, waitingRequest } from '../../sample-backend/testing';
 import { SessionContext, type StaffSession } from '../../shared/session';
 import TeamFeature from './index';
 
@@ -191,6 +191,27 @@ describe('asking for a change', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText(/Asked by Mira/)).toBeVisible();
   });
+});
+
+it('shows an invite or reset link that was not emailed, and where to send it again', async () => {
+  showSample('email-fails');
+  await decideInAnotherTab('mira', waitingRequest('Lena').id, 'approve');
+  open();
+  await userEvent.click(await screen.findByRole('link', { name: 'Lena' }));
+  expect(await screen.findByText('Reset link not sent')).toBeVisible();
+  expect(screen.getByText(/Lena has no link yet. To send it again, open Approvals, then Decided./)).toBeVisible();
+});
+
+it('keeps a half-written reason when a later load gets no answer, and shows a real change', async () => {
+  open('/team/people/jon/remove-access');
+  await userEvent.type(await screen.findByLabelText('Reason (required)'), 'Left the');
+  showSample('error');
+  act(() => void window.dispatchEvent(new Event('focus')));
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  expect(screen.getByLabelText('Reason (required)')).toHaveValue('Left the');
+  showSample('');
+  await act(() => inAnotherTab('tomas', (tab) => tab.requestTeamChange({ action: 'remove-access', personId: 'jon', reason: 'Left' })));
+  expect(await screen.findByText(/already waiting for approval/)).toBeVisible();
 });
 
 describe('when another Owner decides', () => {

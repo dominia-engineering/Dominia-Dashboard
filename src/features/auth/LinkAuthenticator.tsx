@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { hasCode } from '../../shared/api-error';
 import { Button } from '../../shared/ui/Button';
 import { CodeField, TickField } from '../../shared/ui/Fields';
 import { Actions, Help, Label } from '../../shared/ui/Layout';
@@ -6,47 +7,71 @@ import * as api from './api';
 import styles from './auth.module.css';
 import { FormMessage } from './FormMessage';
 import { SignInFrame } from './SignInFrame';
+import type { LinkStep as LinkStepData } from './types';
 import { useSubmit } from './useSubmit';
 
-/** Made up. A real backend sends a new key for each person, usually with a QR code. */
-const SAMPLE_SETUP_KEY = 'SAMP LEKE YFOR DOMI NIAX';
+/** In groups of four, so it is easier to type. Authenticator apps ignore the spaces. */
+const inGroups = (key: string) => key.replace(/(.{4})(?=.)/g, '$1 ');
 
 interface LinkAuthenticatorProps {
-  pendingId: string;
+  setup: LinkStepData;
   /** After a recovery code: the lost phone is replaced before the dashboard opens. */
   replacesPhone?: boolean;
   onDone: () => Promise<void>;
+  /** It took too long. `isLinked`: the app was linked already, so the password and a code work. */
+  onExpired: (isLinked: boolean) => void;
 }
 
 /** Link an authenticator app, then save the recovery codes. For joining, a reset, or a lost phone. */
-export function LinkAuthenticator({ pendingId, replacesPhone = false, onDone }: LinkAuthenticatorProps) {
+export function LinkAuthenticator({ setup, replacesPhone = false, onDone, onExpired }: LinkAuthenticatorProps) {
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
+  async function orExpire(work: () => Promise<void>, isLinked: boolean) {
+    try {
+      await work();
+    } catch (error) {
+      if (!hasCode(error, 'signed-out')) throw error;
+      onExpired(isLinked);
+    }
+  }
   return recoveryCodes ? (
     <RecoveryCodes
       codes={recoveryCodes}
-      onSaved={async () => {
-        await api.finishLinking(pendingId);
-        await onDone();
-      }}
+      onSaved={() =>
+        orExpire(async () => {
+          await api.finishLinking(setup.pendingId);
+          await onDone();
+        }, true)
+      }
     />
   ) : (
-    <LinkStep pendingId={pendingId} replacesPhone={replacesPhone} onLinked={setRecoveryCodes} />
+    <LinkStep
+      setup={setup}
+      replacesPhone={replacesPhone}
+      onCode={(code) =>
+        orExpire(async () => setRecoveryCodes(await api.linkAuthenticator(setup.pendingId, code)), false)
+      }
+    />
   );
 }
 
 interface LinkStepProps {
-  pendingId: string;
+  setup: LinkStepData;
   replacesPhone: boolean;
-  onLinked: (codes: string[]) => void;
+  onCode: (code: string) => Promise<void>;
 }
 
-function LinkStep({ pendingId, replacesPhone, onLinked }: LinkStepProps) {
+function LinkStep({ setup, replacesPhone, onCode }: LinkStepProps) {
   const [code, setCode] = useState('');
   const [fieldError, setFieldError] = useState<string>();
   const { message, busy, onSubmit } = useSubmit(async () => {
     const missing = code.length < 6;
     setFieldError(missing ? 'Enter all 6 digits.' : undefined);
-    if (!missing) onLinked(await api.linkAuthenticator(pendingId, code));
+    if (missing) return;
+    await onCode(code).catch((error: unknown) => {
+      // The old code is no use now, so clear it for the next one.
+      setCode('');
+      throw error;
+    });
   });
 
   return (
@@ -55,11 +80,11 @@ function LinkStep({ pendingId, replacesPhone, onLinked }: LinkStepProps) {
         {replacesPhone && (
           <p>You used a recovery code, so link a new phone now. Your old phone and old recovery codes then stop working.</p>
         )}
-        <p>Add Dominia to an authenticator app on your phone. Type in this key, then enter the code the app shows.</p>
+        <p>Add Dominia to an authenticator app on your phone. Scan this code or type in the key, then enter the code the app shows.</p>
+        <img className={styles.qr} src={setup.qrCode} alt="QR code with the setup key" />
         <div className={styles.pair}>
           <Label>Setup key</Label>
-          <span className={styles.key}>{SAMPLE_SETUP_KEY}</span>
-          <Help>Sample only: the key does nothing, and the code is always 417205.</Help>
+          <span className={styles.key}>{inGroups(setup.setupKey)}</span>
         </div>
         <CodeField
           label="From your authenticator app"

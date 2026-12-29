@@ -1,16 +1,14 @@
 /**
- * Stands in for the real backend, and is the only part to replace when that exists.
- * It enforces every rule itself. The screens only make the rules easy to follow.
+ * Stands in for the real backend in tests, and only there: nothing in the app may import it.
+ * It enforces every rule itself. http.ts lets it answer the same calls as the real one.
  */
-import './console';
-
 export { subscribe } from './store';
 export { confirmCode, getSession, keepSessionActive, signOut } from './sessions';
 export type { SessionInfo } from './sessions';
 export { acceptInvite, finishLinking, finishSignIn, linkAuthenticator, openInvite, signIn } from './sign-in';
 export type { InviteDetails, NextStep } from './sign-in';
 export type { Proof } from './credentials';
-export { approveRequest, declineRequest, listRequests, requestTeamChange, requestUndo, withdrawRequest } from './requests';
+export { approveRequest, declineRequest, listRequests, requestTeamChange, requestUndo, sendEmail, withdrawRequest } from './requests';
 export type { NewTeamRequest, RequestView } from './requests';
 export { listAuditEntries } from './audit';
 export type { AuditEntry } from './types';

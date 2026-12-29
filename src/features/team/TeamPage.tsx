@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { daysLeft, shortTime, timeLeft } from '../../shared/format-time';
 import { ButtonLink } from '../../shared/ui/Button';
@@ -6,6 +5,7 @@ import { Callout, Help, PageHeader, Tag } from '../../shared/ui/Layout';
 import { EmptyMessage, ErrorMessage, LoadingMessage } from '../../shared/ui/StateMessage';
 import { EndCell, Table, TimeCell } from '../../shared/ui/Table';
 import { useLoad } from '../../shared/use-load';
+import { useNow } from '../../shared/use-now';
 import * as api from './api';
 import styles from './team.module.css';
 import type { StaffRow } from './types';
@@ -20,7 +20,7 @@ const COLUMNS = [
 
 function lastSignIn(row: StaffRow, now: number): string {
   if (row.isYou) return 'Now';
-  if (row.status === 'Invite sent' && row.linkExpiresAt) return `Expires in ${timeLeft(row.linkExpiresAt, now)}`;
+  if ((row.status === 'Invite sent' || row.status === 'Invite not sent') && row.linkExpiresAt) return `Expires in ${timeLeft(row.linkExpiresAt, now)}`;
   return row.lastSignInAt === null ? 'Not yet' : shortTime(row.lastSignInAt, now);
 }
 
@@ -34,7 +34,7 @@ export function TeamPage() {
   const team = useLoad(api.listTeam, api.onTeamChange);
   const { state } = useLocation();
   const sent = (state as { sent?: unknown } | null)?.sent;
-  const [now] = useState(() => Date.now());
+  const now = useNow();
 
   let message = null;
   if (team.status === 'loading') message = <LoadingMessage />;
