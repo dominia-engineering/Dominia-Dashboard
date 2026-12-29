@@ -8,7 +8,7 @@ export function App({ features }: { features: readonly Feature[] }) {
     <AuthProvider>
       <Routes>
         <Route path="/sign-in" element={<SignInPage />} />
-        <Route path="/join/:token" element={<JoinPage />} />
+        <Route path="/join" element={<JoinPage />} />
         <Route path="*" element={<StaffArea features={features} />} />
       </Routes>
     </AuthProvider>

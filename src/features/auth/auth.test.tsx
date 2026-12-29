@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes, type InitialEntry } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes, useLocation, type InitialEntry } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { read, resetSampleData, sessionCookie, update } from '../../sample-backend/store';
 import { decideInAnotherTab, signInAs, waitingRequest } from '../../sample-backend/testing';
@@ -35,15 +35,23 @@ function Greeting() {
   );
 }
 
+/** What the address bar of a browser would show. */
+function Address() {
+  const { pathname, search, hash } = useLocation();
+  return <span data-testid="address">{`${pathname}${search}${hash}`}</span>;
+}
+
 function open(path: InitialEntry = '/') {
   render(
     <MemoryRouter initialEntries={[path]}>
       <AuthProvider>
         <Routes>
           <Route path="/sign-in" element={<SignInPage />} />
-          <Route path="/join/:token" element={<JoinPage />} />
+          <Route path="/join" element={<JoinPage />} />
           <Route path="*" element={<Inside />} />
         </Routes>
+        <Address />
+        <Link to="/join#sample-invite">Another link</Link>
       </AuthProvider>
     </MemoryRouter>,
   );
@@ -175,7 +183,7 @@ describe('sign-in', () => {
 describe('joining', () => {
   it('goes from the invite to the dashboard, and shows the codes only after linking', async () => {
     const user = userEvent.setup();
-    open('/join/sample-invite');
+    open('/join#sample-invite');
     await user.click(await screen.findByRole('button', { name: 'Set up account' }));
     await user.type(screen.getByLabelText('New password'), 'short');
     await user.click(button('Continue'));
@@ -201,14 +209,54 @@ describe('joining', () => {
   });
 
   it('shows the invited role, the email and the time left', async () => {
-    open('/join/sample-invite');
+    open('/join#sample-invite');
     expect(await screen.findByText('Support')).toBeVisible();
     expect(screen.getByLabelText('Work email')).toHaveValue('sam@example.com');
     expect(screen.getByText('Invite expires in 23 hours')).toBeVisible();
   });
 
+  it('takes the secret out of the address bar at once, and still sets up the account', async () => {
+    open('/join#sample-invite');
+    expect(await screen.findByLabelText('Work email')).toHaveValue('sam@example.com');
+    expect(screen.getByTestId('address')).toHaveTextContent(/^\/join$/);
+    await userEvent.click(button('Set up account'));
+    await userEvent.type(screen.getByLabelText('New password'), 'a long password');
+    await userEvent.type(screen.getByLabelText('Repeat the password'), 'a long password');
+    await userEvent.click(button('Continue'));
+    await linkApp();
+    expect(await screen.findByText('Hello Sam')).toBeVisible();
+  });
+
+  it('sends the secret only in the body of a call', async () => {
+    const answer = window.fetch;
+    const addresses: string[] = [];
+    vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
+      addresses.push(url);
+      return answer(url, init);
+    });
+    open('/join#sample-invite');
+    await screen.findByLabelText('Work email');
+    expect(addresses.some((url) => url.endsWith('/open-invite'))).toBe(true);
+    expect(addresses.join()).not.toContain('sample-invite');
+  });
+
+  it('says what to do when the page is loaded again without the secret', async () => {
+    open('/join');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Open the link from your email again.');
+    expect(screen.queryByRole('button', { name: 'Set up account' })).not.toBeInTheDocument();
+  });
+
+  it('starts over when another link is opened in the same tab', async () => {
+    open('/join#sample-expired');
+    await screen.findByRole('alert');
+    await userEvent.click(screen.getByRole('link', { name: 'Another link' }));
+    expect(await screen.findByLabelText('Work email')).toHaveValue('sam@example.com');
+    expect(screen.getByTestId('address')).toHaveTextContent(/^\/join$/);
+  });
+
   it('says an invite has expired', async () => {
-    open('/join/sample-expired');
+    open('/join#sample-expired');
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('This invite has expired.');
     expect(alert).toHaveTextContent('Ask an Owner for a new one.');
@@ -222,7 +270,7 @@ describe('a reset link', () => {
     signInAs('mira');
     await approveRequest(waitingRequest('Jon').id);
     sessionCookie.clear();
-    return `/join/${read().invites[0]?.token}`;
+    return `/join#${read().invites[0]?.token}`;
   }
 
   it('sets a new password and links an app on the joining screens', async () => {
@@ -370,7 +418,7 @@ it('does not bring an old code question back after signing in again', async () =
 });
 
 it('goes to sign-in when saving the recovery codes took too long, because the app is already linked', async () => {
-  open('/join/sample-invite');
+  open('/join#sample-invite');
   await userEvent.click(await screen.findByRole('button', { name: 'Set up account' }));
   await userEvent.type(screen.getByLabelText('New password'), 'a long password');
   await userEvent.type(screen.getByLabelText('Repeat the password'), 'a long password');

@@ -1,5 +1,5 @@
-import { useCallback, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { hasCode } from '../../shared/api-error';
 import { timeLeft } from '../../shared/format-time';
 import { LIMITS } from '../../shared/limits';
@@ -18,9 +18,34 @@ import { SignInFrame } from './SignInFrame';
 import type { Invite, LinkStep } from './types';
 import { useSubmit } from './useSubmit';
 
-/** Opened from an invite or a reset link: see the role, set a password, link an authenticator app, save the codes. */
+/**
+ * Opened from an invite or a reset link. The secret comes after the "#", which a browser never sends to
+ * the website's host. It is taken out of the address bar at once, so it is not in the history either.
+ */
 export function JoinPage() {
-  const { token = '' } = useParams();
+  const { hash } = useLocation();
+  const navigate = useNavigate();
+  const given = hash.slice(1);
+  const [token, setToken] = useState(given);
+  // Another link was opened in this tab.
+  if (given && given !== token) setToken(given);
+  useEffect(() => {
+    if (given) navigate('/join', { replace: true });
+  }, [given, navigate]);
+
+  if (token) return <Joining key={token} token={token} />;
+  return (
+    <SignInFrame title="Set up your account">
+      <div className={styles.pair} role="alert">
+        <b>Open the link from your email again.</b>
+        <Help>For your safety, this page forgets the link when it is loaded again. Until an authenticator app is linked, the link still works.</Help>
+      </div>
+    </SignInFrame>
+  );
+}
+
+/** See the role, set a password, link an authenticator app, save the codes. */
+function Joining({ token }: { token: string }) {
   const { refresh } = useAuth();
   const navigate = useNavigate();
   const invite = useLoad(useCallback(() => api.openInvite(token), [token]));
