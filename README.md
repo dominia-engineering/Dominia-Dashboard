@@ -33,6 +33,7 @@ In both cases:
 
 - The backend setting `ADMIN_DASHBOARD_URL` must be the exact address of this website.
 - The host must answer every other address with `index.html`, so that links such as `/join/...` open.
+- The host must use HTTPS and send these headers, so that no other site can show the dashboard inside its own page: `Content-Security-Policy: frame-ancestors 'none'` and `X-Content-Type-Options: nosniff`.
 - Publish only the `dist/` folder of a build that passed its check.
 
 Never add a Supabase key here. What the backend needs is in its `docs/ADMIN_API.md`.
