@@ -34,8 +34,16 @@ The browser's sign-in cookie works only when the dashboard and the backend share
 In both cases:
 
 - The backend setting `ADMIN_DASHBOARD_URL` must be the exact address of this website.
-- The host must answer every other address with `index.html`, so that links such as `/join/...` open.
-- The host must use HTTPS and send these headers, so that no other site can show the dashboard inside its own page: `Content-Security-Policy: frame-ancestors 'none'` and `X-Content-Type-Options: nosniff`.
+- The host must answer every other address with `index.html`, so that links such as `/join` open. The secret of an emailed link comes after a `#`, so the host never receives it.
+- The host must use HTTPS and send these headers with every answer:
+
+  | Header | Why |
+  |---|---|
+  | `Content-Security-Policy: frame-ancestors 'none'` | No other site can show the dashboard inside its own page |
+  | `X-Content-Type-Options: nosniff` | The browser does not guess what kind of file it gets |
+  | `Referrer-Policy: no-referrer` | Other sites are not told which page someone came from |
+  | `Strict-Transport-Security: max-age=31536000` | The browser never uses an address without HTTPS |
+
 - Publish only the `dist/` folder of a build that passed its check.
 
 Never add a Supabase key here. What the backend needs is in its `docs/ADMIN_API.md`.
@@ -93,8 +101,11 @@ With `npm run admin:local` running in the backend:
 - Nobody approves their own request. You can withdraw it.
 - At least two active Owners must remain. A removal or role change that breaks this is refused when it is sent, and again when it is approved.
 - A removal can be sent while another request about the same person waits. If the removal is approved, the other request is cancelled.
+- Fewer than two Owners who can sign in after a reset: the page warns before asking and before approving, but allows it. If nobody can approve any more, the technical team runs `scripts/give-owner-link.mts` in the backend.
+- A code works once. Codes at sign-in and codes while signed in have separate counts of 5 tries.
+- When an Owner is removed or gets another role, their waiting requests are cancelled.
 - A reset clears the password, the authenticator app and the recovery codes. The person gets a 24-hour link to set them up again.
-- After signing in with a recovery code, the person must link a new phone first.
+- After signing in with a recovery code, the person must link a new phone first. Their other sessions end at once.
 - Undo is offered for an approved role change that is still in effect. It is a new request and needs approval.
 
 The times and counts in `src/shared/limits.ts` are for texts and warnings. The backend has its own and decides.
