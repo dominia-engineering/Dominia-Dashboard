@@ -50,6 +50,8 @@ export function WaitingDetails({ request, related, onDeciding }: WaitingDetailsP
               Withdraw
             </Button>
           </>
+        ) : request.aboutYou ? (
+          <span className={styles.mustWait}>This is about you, so another Owner must decide it</span>
         ) : (
           <>
             <Button main aria-disabled={busy} onClick={() => void decide(api.approve, 'Not approved.')}>

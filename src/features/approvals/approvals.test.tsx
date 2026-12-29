@@ -102,6 +102,31 @@ describe('waiting requests', () => {
     expect(rows()).toEqual([expect.stringMatching(/Withdrawn by Mira$/)]);
   });
 
+  it.each([
+    [{ ...removeNia, personId: 'jon' }, 'Remove access for Jon'],
+    [{ ...changeRavi, personId: 'jon' }, 'Change Jon from Operations to Viewer'],
+  ] as const)('says why, and offers no buttons, when it is about you: %o', async (change, title) => {
+    await ask('mira', change);
+    update((data) => data.people.forEach((person) => person.id === 'jon' && (person.role = 'Owner')));
+    open('jon');
+    await userEvent.click(await button(new RegExp(`^${title}`)));
+    expect(await screen.findByText('This is about you, so another Owner must decide it')).toBeVisible();
+    const panel = within(await details());
+    expect(panel.getByRole('heading', { name: title })).toBeVisible();
+    expect(panel.queryAllByRole('button')).toEqual([]);
+    // Only Lena's reset, not this one.
+    expect(screen.getByText('1 for you to decide')).toBeVisible();
+    expect(screen.getByTestId('count')).toHaveTextContent('1 for you to decide');
+  });
+
+  it('still offers Withdraw when you asked for your own removal', async () => {
+    update((data) => data.people.forEach((person) => person.id === 'jon' && (person.role = 'Owner')));
+    await ask('jon', { ...removeNia, personId: 'jon' });
+    open('jon');
+    await userEvent.click(await button('Withdraw'));
+    await status('Withdrawn');
+  });
+
   it('says that a removal cancels the other request, then shows it as cancelled', async () => {
     await ask('mira', { ...removeNia, personId: 'lena' });
     open('tomas');

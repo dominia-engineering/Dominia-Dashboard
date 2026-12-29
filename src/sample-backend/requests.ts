@@ -16,6 +16,8 @@ export type NewTeamRequest =
 
 export interface RequestView extends TeamRequest {
   askedByYou: boolean;
+  /** You would lose your access, or change role, by it. Another Owner decides. */
+  aboutYou: boolean;
   /** For an approved request: whether its new value is still the value today. */
   isCurrent: boolean;
   /** Whether "Undo this change" fits, or must wait for another request about the same person. */
@@ -318,10 +320,18 @@ function findWaiting(data: SampleData, requestId: string): TeamRequest {
   return request;
 }
 
+const isAboutOwnAccess = (request: TeamRequest, person: Person) =>
+  (request.action === 'remove-access' || request.action === 'change-role') && request.personId === person.id;
+
+function refuseOwnAccess(request: TeamRequest, person: Person): void {
+  if (isAboutOwnAccess(request, person)) throw new ApiError('not-allowed', 'This is about you, so another Owner must decide it.');
+}
+
 export function approveRequest(requestId: string): Promise<RequestView> {
   return asOwner((data, person, session) => {
     const request = findWaiting(data, requestId);
     if (request.askedById === person.id) throw new ApiError('not-allowed', 'Someone else must approve this.');
+    refuseOwnAccess(request, person);
     const asker = data.people.find((item) => item.id === request.askedById);
     if (asker?.state !== 'active' || asker.role !== 'Owner') {
       throw new ApiError('conflict', `${request.askedBy} asked for this but is no longer an Owner. Decline it, and ask again if it is still needed.`);
@@ -338,6 +348,7 @@ export function declineRequest(requestId: string): Promise<RequestView> {
   return asOwner((data, person) => {
     const request = findWaiting(data, requestId);
     if (request.askedById === person.id) throw new ApiError('not-allowed', 'Withdraw your own request instead.');
+    refuseOwnAccess(request, person);
     close(request, 'declined', person);
     addAudit(data, person, 'Declined', request);
     return request;
@@ -382,6 +393,7 @@ function toView(data: SampleData, request: TeamRequest, you: Person): RequestVie
   return {
     ...request,
     askedByYou: request.askedById === you.id,
+    aboutYou: isAboutOwnAccess(request, you),
     isCurrent: isCurrent(data, request),
     undo,
     linkEmail,

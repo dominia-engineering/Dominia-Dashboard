@@ -77,4 +77,4 @@ export function summaryOf(request: ApprovalRequest): string {
   return `${STATUS[status]} by ${decidedBy}, asked by ${askedBy}`;
 }
 
-export const isForYou = (request: ApprovalRequest) => request.status === 'waiting' && !request.askedByYou;
+export const isForYou = ({ status, askedByYou, aboutYou }: ApprovalRequest) => status === 'waiting' && !askedByYou && !aboutYou;

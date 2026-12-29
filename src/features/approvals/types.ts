@@ -20,6 +20,8 @@ export interface ApprovalRequest {
   askedBy: string;
   askedByRole: Role;
   askedByYou: boolean;
+  /** You would lose your access, or change role, by it. Another Owner decides. */
+  aboutYou: boolean;
   askedAt: number;
   status: RequestStatus;
   decidedBy: string | null;

@@ -54,12 +54,8 @@ describe('signing in', () => {
     }
   });
 
-  it('pauses after 5 wrong tries, counting passwords and codes together, for 15 minutes', async () => {
-    const next = await backend.signIn('mira@example.com', PASSWORD);
-    for (let i = 0; i < 2; i++) {
-      await expect(backend.finishSignIn(next.pendingId, { kind: 'code', value: '000000' })).rejects.toEqual(refusal('no-match'));
-    }
-    for (let i = 0; i < 2; i++) {
+  it('pauses after 5 wrong passwords, for 15 minutes', async () => {
+    for (let i = 0; i < 4; i++) {
       await expect(backend.signIn('mira@example.com', 'wrong')).rejects.toEqual(refusal('no-match'));
     }
     await expect(backend.signIn('MIRA@example.com ', 'wrong')).rejects.toMatchObject({
@@ -69,11 +65,24 @@ describe('signing in', () => {
 
     later(15 * MINUTE - 1);
     await expect(backend.signIn('mira@example.com', PASSWORD)).rejects.toEqual(refusal('paused'));
-    await expect(backend.finishSignIn(next.pendingId, CODE)).rejects.toEqual(refusal('paused'));
     await expect(signInWithPassword('tomas@example.com')).resolves.toBeUndefined();
 
     later(1);
     await expect(signInWithPassword('mira@example.com')).resolves.toBeUndefined();
+  });
+
+  it('counts codes apart from passwords: 5 wrong ones pause them for 15 minutes', async () => {
+    const next = await backend.signIn('mira@example.com', PASSWORD);
+    for (let i = 0; i < 5; i++) await backend.signIn('mira@example.com', 'wrong').catch(() => undefined);
+    const wrong = { kind: 'code', value: '000000' } as const;
+    for (let i = 0; i < 4; i++) await expect(backend.finishSignIn(next.pendingId, wrong)).rejects.toEqual(refusal('no-match'));
+    await expect(backend.finishSignIn(next.pendingId, wrong)).rejects.toMatchObject({ code: 'paused', retryAt: NOON + 15 * MINUTE });
+
+    later(15 * MINUTE - 1);
+    await expect(backend.finishSignIn(next.pendingId, CODE)).rejects.toEqual(refusal('paused'));
+    later(1);
+    await expect(backend.finishSignIn(next.pendingId, CODE)).resolves.toBeNull();
+    expect(read().tries).toEqual({});
   });
 
   it('pauses an email with no account too, so the pause gives nothing away', async () => {
@@ -224,10 +233,11 @@ describe('at least two active Owners', () => {
 
   it.each([removeTomas, demoteTomas])('allows $action with a third Owner, but checks again at approval', async (change) => {
     setPerson('jon', { role: 'Owner' });
-    signInAs('mira');
+    // Asked by Tomas, because he may not decide it himself.
+    signInAs('tomas');
     const { id } = await backend.requestTeamChange(change);
     setPerson('jon', { role: 'Operations' });
-    signInAs('tomas');
+    signInAs('mira');
     await expect(backend.approveRequest(id)).rejects.toEqual(refusal('conflict'));
     expect(personById('tomas')).toMatchObject({ state: 'active', role: 'Owner' });
     expect(waitingRequest('Tomas').id).toBe(id);
@@ -607,6 +617,33 @@ describe('the same rules as the real backend after the security review', () => {
     await expect(backend.signIn('tomas@example.com', PASSWORD)).rejects.toEqual(refusal('paused'));
     for (let i = 0; i < 4; i++) await expect(backend.confirmCode(wrong)).rejects.toEqual(refusal('no-match'));
     await expect(backend.confirmCode(wrong)).rejects.toEqual(refusal('paused'));
+  });
+
+  it.each([removeJon, { ...removeJon, action: 'change-role', role: 'Viewer' }] as const)('S8: refuses to let an Owner decide their own $action', async (change) => {
+    makeOwner('jon');
+    signInAs('mira');
+    const { id } = await backend.requestTeamChange(change);
+    signInAs('jon');
+    expect((await backend.listRequests()).map((request) => request.aboutYou)).toEqual([true, false]);
+    await expect(backend.declineRequest(id)).rejects.toEqual(refusal('not-allowed'));
+    await expect(backend.approveRequest(id)).rejects.toEqual(refusal('not-allowed'));
+    signInAs('tomas');
+    await expect(backend.declineRequest(id)).resolves.toMatchObject({ status: 'declined', aboutYou: false });
+  });
+
+  it('S8: covers an undo of a role change, but not a reset', async () => {
+    signInAs('mira');
+    const original = await backend.requestTeamChange({ action: 'change-role', personId: 'jon', role: 'Owner', reason: 'x' });
+    signInAs('tomas');
+    await backend.approveRequest(original.id);
+    const undo = await backend.requestUndo(original.id, 'Mistake');
+    signInAs('jon');
+    await expect(backend.declineRequest(undo.id)).rejects.toEqual(refusal('not-allowed'));
+    signInAs('mira');
+    await backend.declineRequest(undo.id);
+    const reset = await backend.requestTeamChange({ action: 'reset-sign-in', personId: 'jon', reason: 'x' });
+    signInAs('jon');
+    await expect(backend.declineRequest(reset.id)).resolves.toMatchObject({ status: 'declined' });
   });
 
   it('S3: says when a reset leaves fewer than two Owners who can sign in', async () => {

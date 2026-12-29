@@ -26,7 +26,7 @@ Invite and reset emails are written to `.admin-local/outbox.txt` in the backend.
 
 ## Put it online
 
-All steps, also those for the backend, are in the backend's `docs/ADMIN_GO_LIVE.md`, with examples for two hosts. For this website:
+All steps, also those for the backend, are in the backend's `docs/ADMIN_GO_LIVE.md`, for Railway and with rules for any other host. Railway serves this website as `Caddyfile` says. For this website:
 
 - **Use two addresses of one domain,** such as `dashboard.example.com` for this website and `api.example.com` for the backend. The sign-in cookie works only then. Build with `VITE_ADMIN_API_URL=https://api.example.com`.
 - Do not let this website's host pass `/admin` on to the backend. The backend could then take that host for the caller, so all staff would share one sign-in limit, and a stranger could use it up.
@@ -96,10 +96,12 @@ With `npm run admin:local` running in the backend:
 ## Rules worth knowing
 
 - Nobody approves their own request. You can withdraw it.
+- An Owner cannot approve or decline their own removal or role change, nor the undo of one. Another Owner decides. They can withdraw it if they asked for it.
 - At least two active Owners must remain. A removal or role change that breaks this is refused when it is sent, and again when it is approved.
 - A removal can be sent while another request about the same person waits. If the removal is approved, the other request is cancelled.
 - Fewer than two Owners who can sign in after a reset: the page warns before asking and before approving, but allows it. If nobody can approve any more, the technical team runs `scripts/give-owner-link.mts` in the backend.
-- A code works once. Codes at sign-in and codes while signed in have separate counts of 5 tries.
+- A code works once. Codes at sign-in and codes while signed in have separate counts of 5 tries for each person.
+- 5 wrong passwords for one email from one internet address pause that email there for 15 minutes; 50 from all addresses together pause it everywhere.
 - When an Owner is removed or gets another role, their waiting requests are cancelled.
 - A reset clears the password, the authenticator app and the recovery codes. The person gets a 24-hour link to set them up again.
 - After signing in with a recovery code, the person must link a new phone first. Their other sessions end at once.

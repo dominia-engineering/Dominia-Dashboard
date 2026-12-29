@@ -27,23 +27,26 @@ export function findByEmail(data: SampleData, email: string): Person | undefined
   return matches.find((person) => person.state !== 'removed') ?? matches.at(-1);
 }
 
-/** Codes entered while signed in have their own count, so a stranger cannot use it up. No email looks like this. */
+/** Codes have their own counts, at sign-in and while signed in, so a stranger cannot use them up. No email looks like these. */
+export const codeKey = (person: Person) => `code:${person.id}`;
 export const confirmKey = (person: Person) => `confirm:${person.id}`;
 
-/** At sign-in, passwords and codes share one count per email, whether or not the account exists. */
+/**
+ * Wrong passwords count per email, whether or not the account exists. The real backend counts them for each
+ * internet address, and in total with a higher limit; here there is one address only.
+ */
 export function checkNotPaused(data: SampleData, email: string): void {
   const pausedUntil = data.tries[cleanEmail(email)]?.pausedUntil;
   if (pausedUntil && pausedUntil > Date.now()) throw new ApiError('paused', 'Sign-in is paused.', pausedUntil);
 }
 
 /** Counts a failed try and returns the error to throw once the count is saved. A pause of someone on the team is one entry. */
-export function countFailedTry(data: SampleData, email: string, signedIn: Person | null = null): ApiError {
+export function countFailedTry(data: SampleData, email: string, person?: Person, signedIn: Person | null = null): ApiError {
   const key = cleanEmail(email);
   const previous = data.tries[key];
   const count = previous && previous.pausedUntil === null ? previous.count + 1 : 1;
   const pausedUntil = count >= LIMITS.maxFailedTries ? Date.now() + LIMITS.pauseMs : null;
   data.tries[key] = { count, pausedUntil };
-  const person = signedIn ?? findByEmail(data, email);
   if (pausedUntil && person && person.state !== 'removed') {
     addEvent(data, signedIn, `${signedIn ? 'Entering a code' : 'Sign-in'} was paused for ${person.name}`, `${count} failed tries`);
   }

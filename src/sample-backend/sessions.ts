@@ -102,7 +102,7 @@ export function confirmCode(proof: Proof): Promise<void> {
       const person = data.people.find((item) => item.id === session?.personId);
       if (!session || !person || endOf(session, Date.now())) throw new ApiError('signed-out', 'Sign in first.');
       checkNotPaused(data, confirmKey(person));
-      if (!acceptProof(person, proof)) return countFailedTry(data, confirmKey(person), person);
+      if (!acceptProof(person, proof)) return countFailedTry(data, confirmKey(person), person, person);
       clearFailedTries(data, confirmKey(person));
       if (proof.kind === 'recovery') addEvent(data, person, 'Used a recovery code to confirm an action');
       session.lastCodeAt = Date.now();

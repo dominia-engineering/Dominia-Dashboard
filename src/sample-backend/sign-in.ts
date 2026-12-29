@@ -6,6 +6,7 @@ import {
   acceptProof,
   checkNotPaused,
   clearFailedTries,
+  codeKey,
   countFailedTry,
   findByEmail,
   hashPassword,
@@ -59,6 +60,11 @@ function findPending(data: SampleData, id: string): { pending: PendingSignIn; pe
   return { pending, person };
 }
 
+function clearSignInTries(data: SampleData, person: Person): void {
+  clearFailedTries(data, person.email);
+  clearFailedTries(data, codeKey(person));
+}
+
 function removePending(data: SampleData, id: string): void {
   data.pending = data.pending.filter((item) => item.id !== id);
 }
@@ -70,7 +76,7 @@ export function signIn(email: string, password: string): Promise<NextStep> {
     const result = update((data) => {
       checkNotPaused(data, email);
       const person = findByEmail(data, email);
-      if (!person || person.state === 'invited' || person.passwordHash !== hash) return countFailedTry(data, email);
+      if (!person || person.state === 'invited' || person.passwordHash !== hash) return countFailedTry(data, email, person);
       return addPending(data, person, 'code');
     }, { quiet: true });
     if (result instanceof ApiError) throw result;
@@ -86,9 +92,9 @@ export function finishSignIn(pendingId: string, proof: Proof): Promise<NextStep 
   return respond('sign-in', () => {
     const result = update((data) => {
       const { pending, person } = findPending(data, pendingId);
-      checkNotPaused(data, person.email);
-      if (pending.step !== 'code' || !acceptProof(person, proof)) return countFailedTry(data, person.email);
-      clearFailedTries(data, person.email);
+      checkNotPaused(data, codeKey(person));
+      if (pending.step !== 'code' || !acceptProof(person, proof)) return countFailedTry(data, codeKey(person), person);
+      clearSignInTries(data, person);
       removePending(data, pendingId);
       if (proof.kind === 'recovery') {
         // Whoever has the phone may also have a browser that is still signed in.
@@ -141,11 +147,11 @@ export function linkAuthenticator(pendingId: string, code: string): Promise<stri
   return respond('other', () => {
     const result = update((data) => {
       const { pending, person } = findPending(data, pendingId);
-      checkNotPaused(data, person.email);
+      checkNotPaused(data, codeKey(person));
       if (pending.step !== 'link' || pending.linkedAt) throw new ApiError('conflict', 'Already linked.');
       const invite = pending.inviteToken ? findInvite(data, pending.inviteToken).invite : null;
-      if (code !== SAMPLE_CODE) return countFailedTry(data, person.email);
-      clearFailedTries(data, person.email);
+      if (code !== SAMPLE_CODE) return countFailedTry(data, codeKey(person), person);
+      clearSignInTries(data, person);
       if (invite) {
         invite.used = true;
         addEvent(data, person, invite.kind === 'reset' ? 'Used the reset link' : 'Used the invite link');
