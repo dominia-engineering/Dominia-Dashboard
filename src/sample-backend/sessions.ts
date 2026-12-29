@@ -1,7 +1,8 @@
 import { ApiError } from '../shared/api-error';
 import { LIMITS } from '../shared/limits';
 import { roleIn, type Role } from '../shared/roles';
-import { acceptProof, checkNotPaused, clearFailedTries, countFailedTry, type Proof } from './credentials';
+import { addEvent } from './audit';
+import { acceptProof, checkNotPaused, clearFailedTries, confirmKey, countFailedTry, type Proof } from './credentials';
 import { respond } from './simulate';
 import { read, sessionCookie, update } from './store';
 import type { Person, SampleData, Session, SessionEnd, SignIn } from './types';
@@ -27,10 +28,10 @@ function findSession(data: SampleData): Session | undefined {
   return data.sessions.find((session) => session.id === id);
 }
 
-export function startSession(data: SampleData, person: Person, method: SignIn['method']): void {
+export function startSession(data: SampleData, person: Person, method: SignIn['method'], lastCodeAt = Date.now()): void {
   const now = Date.now();
   const id = crypto.randomUUID();
-  data.sessions.push({ id, personId: person.id, startedAt: now, lastActiveAt: now, lastCodeAt: now, ended: null });
+  data.sessions.push({ id, personId: person.id, startedAt: now, lastActiveAt: now, lastCodeAt, ended: null });
   person.signIns.unshift({ at: now, method });
   sessionCookie.set(id);
 }
@@ -100,9 +101,10 @@ export function confirmCode(proof: Proof): Promise<void> {
       const session = findSession(data);
       const person = data.people.find((item) => item.id === session?.personId);
       if (!session || !person || endOf(session, Date.now())) throw new ApiError('signed-out', 'Sign in first.');
-      checkNotPaused(data, person.email);
-      if (!acceptProof(person, proof)) return countFailedTry(data, person.email);
-      clearFailedTries(data, person.email);
+      checkNotPaused(data, confirmKey(person));
+      if (!acceptProof(person, proof)) return countFailedTry(data, confirmKey(person), person);
+      clearFailedTries(data, confirmKey(person));
+      if (proof.kind === 'recovery') addEvent(data, person, 'Used a recovery code to confirm an action');
       session.lastCodeAt = Date.now();
       session.lastActiveAt = Date.now();
       return null;

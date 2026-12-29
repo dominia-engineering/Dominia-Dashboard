@@ -1,5 +1,6 @@
 import { ApiError } from '../shared/api-error';
 import { LIMITS } from '../shared/limits';
+import { addEvent } from './audit';
 import { SAMPLE_CODE } from './seed';
 import type { Person, SampleData } from './types';
 
@@ -26,19 +27,26 @@ export function findByEmail(data: SampleData, email: string): Person | undefined
   return matches.find((person) => person.state !== 'removed') ?? matches.at(-1);
 }
 
-/** Passwords and codes share one count per email, whether or not the account exists. */
+/** Codes entered while signed in have their own count, so a stranger cannot use it up. No email looks like this. */
+export const confirmKey = (person: Person) => `confirm:${person.id}`;
+
+/** At sign-in, passwords and codes share one count per email, whether or not the account exists. */
 export function checkNotPaused(data: SampleData, email: string): void {
   const pausedUntil = data.tries[cleanEmail(email)]?.pausedUntil;
   if (pausedUntil && pausedUntil > Date.now()) throw new ApiError('paused', 'Sign-in is paused.', pausedUntil);
 }
 
-/** Counts a failed try and returns the error to throw once the count is saved. */
-export function countFailedTry(data: SampleData, email: string): ApiError {
+/** Counts a failed try and returns the error to throw once the count is saved. A pause of someone on the team is one entry. */
+export function countFailedTry(data: SampleData, email: string, signedIn: Person | null = null): ApiError {
   const key = cleanEmail(email);
   const previous = data.tries[key];
   const count = previous && previous.pausedUntil === null ? previous.count + 1 : 1;
   const pausedUntil = count >= LIMITS.maxFailedTries ? Date.now() + LIMITS.pauseMs : null;
   data.tries[key] = { count, pausedUntil };
+  const person = signedIn ?? findByEmail(data, email);
+  if (pausedUntil && person && person.state !== 'removed') {
+    addEvent(data, signedIn, `${signedIn ? 'Entering a code' : 'Sign-in'} was paused for ${person.name}`, `${count} failed tries`);
+  }
   return pausedUntil
     ? new ApiError('paused', 'Sign-in is paused.', pausedUntil)
     : new ApiError('no-match', 'That did not match.');
@@ -53,7 +61,10 @@ export interface Proof {
   value: string;
 }
 
-/** True when the code is right. A recovery code is used up here. */
+/**
+ * True when the code is right. A recovery code is used up here. The real backend also accepts each code from
+ * the app only once; here every account has one fixed code, so that rule cannot be shown.
+ */
 export function acceptProof(person: Person, proof: Proof): boolean {
   if (!person.authenticatorLinked) return false;
   if (proof.kind === 'code') return proof.value === SAMPLE_CODE;

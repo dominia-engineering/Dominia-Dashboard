@@ -22,6 +22,8 @@ export interface RequestView extends TeamRequest {
   undo: 'possible' | 'blocked' | null;
   /** The email with the invite or reset link. Null when there is no link that still works. */
   linkEmail: 'sent' | 'not-sent' | null;
+  /** For a waiting reset: fewer than two Owners could sign in after it. */
+  leavesTooFewOwners: boolean;
 }
 
 function required(value: string, what: string): string {
@@ -55,12 +57,16 @@ export const waitingAbout = (data: SampleData, email: string) =>
  * With fewer than two Owners nobody could approve anything. Only Owners who can sign in count:
  * not invited ones, and not ones who still have to use a reset link.
  */
-function requireTwoOwnersWithout(data: SampleData, person: Person): void {
-  if (person.role !== 'Owner' || person.state !== 'active') return;
+export function leavesTooFewOwners(data: SampleData, person: Person): boolean {
+  if (person.role !== 'Owner' || person.state !== 'active') return false;
   const others = data.people.filter(
     (item) => item !== person && item.role === 'Owner' && item.state === 'active' && item.authenticatorLinked,
   );
-  if (others.length < LIMITS.minOwners) {
+  return others.length < LIMITS.minOwners;
+}
+
+function requireTwoOwnersWithout(data: SampleData, person: Person): void {
+  if (leavesTooFewOwners(data, person)) {
     throw new ApiError(
       'conflict',
       `At least two active Owners must remain, because every Team change needs a second Owner. Make someone else an Owner before ${person.name} stops being one.`,
@@ -257,9 +263,13 @@ function apply(data: SampleData, request: TeamRequest, approver: Person): void {
   switch (request.action) {
     case 'change-role': {
       requireTwoOwnersWithout(data, person);
+      const wasOwner = person.role === 'Owner';
       person.role = request.role;
       const removal = waitingAbout(data, person.email).find((item) => item.action === 'remove-access');
       if (removal) Object.assign(removal, { role: person.role, oldValue: person.role });
+      if (wasOwner) {
+        cancel(data, (other) => other.askedById === person.id, request, approver, `${person.name} is no longer an Owner`);
+      }
       return;
     }
     case 'reset-sign-in':
@@ -273,15 +283,26 @@ function apply(data: SampleData, request: TeamRequest, approver: Person): void {
       return;
     case 'remove-access':
       requireTwoOwnersWithout(data, person);
-      person.state = 'removed';
+      Object.assign(person, { state: 'removed', passwordHash: null, authenticatorLinked: false, recoveryCodes: [] });
       data.invites = data.invites.filter((invite) => invite.personId !== person.id);
       endSessions(data, person.id, 'removed');
-      for (const other of waitingAbout(data, person.email)) {
-        if (other === request) continue;
-        close(other, 'cancelled', approver);
-        addAudit(data, approver, 'Cancelled', other, { reason: `Access for ${person.name} was removed` });
-      }
+      cancel(
+        data,
+        (other) => other.askedById === person.id || other.email === person.email,
+        request,
+        approver,
+        `Access for ${person.name} was removed`,
+      );
       return;
+  }
+}
+
+/** Closes waiting requests that make no sense after the one that is being approved. */
+function cancel(data: SampleData, fits: (request: TeamRequest) => boolean, approved: TeamRequest, approver: Person, reason: string) {
+  for (const other of data.requests) {
+    if (other === approved || other.status !== 'waiting' || !fits(other)) continue;
+    close(other, 'cancelled', approver);
+    addAudit(data, approver, 'Cancelled', other, { reason });
   }
 }
 
@@ -301,6 +322,10 @@ export function approveRequest(requestId: string): Promise<RequestView> {
   return asOwner((data, person, session) => {
     const request = findWaiting(data, requestId);
     if (request.askedById === person.id) throw new ApiError('not-allowed', 'Someone else must approve this.');
+    const asker = data.people.find((item) => item.id === request.askedById);
+    if (asker?.state !== 'active' || asker.role !== 'Owner') {
+      throw new ApiError('conflict', `${request.askedBy} asked for this but is no longer an Owner. Decline it, and ask again if it is still needed.`);
+    }
     requireFreshCode(session);
     apply(data, request, person);
     close(request, 'approved', person);
@@ -352,7 +377,16 @@ function toView(data: SampleData, request: TeamRequest, you: Person): RequestVie
   if (canBeUndone(data, request)) undo = waitingAbout(data, request.email).length > 0 ? 'blocked' : 'possible';
   const link = liveLinkOf(data, request);
   const linkEmail = link ? (link.emailSent ? 'sent' : 'not-sent') : null;
-  return { ...request, askedByYou: request.askedById === you.id, isCurrent: isCurrent(data, request), undo, linkEmail };
+  const target = data.people.find((item) => item.id === request.personId);
+  const isWaitingReset = request.status === 'waiting' && request.action === 'reset-sign-in';
+  return {
+    ...request,
+    askedByYou: request.askedById === you.id,
+    isCurrent: isCurrent(data, request),
+    undo,
+    linkEmail,
+    leavesTooFewOwners: isWaitingReset && target !== undefined && leavesTooFewOwners(data, target),
+  };
 }
 
 const liveLinkOf = (data: SampleData, request: TeamRequest): Invite | undefined =>
@@ -366,6 +400,8 @@ export function sendEmail(requestId: string): Promise<RequestView> {
     const link = liveLinkOf(data, request);
     if (!link) throw new ApiError('conflict', 'This link can no longer be used. Ask for a new one.');
     Object.assign(link, { token: crypto.randomUUID(), emailSent: !emailFails() });
+    // Someone else may have opened the old one.
+    data.pending = data.pending.filter((pending) => pending.personId !== link.personId);
     addAudit(data, person, 'Asked to send the email again', request);
     return request;
   });

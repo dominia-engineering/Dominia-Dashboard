@@ -59,7 +59,7 @@ export function showEmpty(): boolean {
 
 export const emailFails = (): boolean => sampleState() === 'email-fails';
 
-/** /join/sample-invite always works at first: the invite is added when the link is opened. */
+/** /join#sample-invite always works at first: the invite is added when the link is opened. */
 export function prepareSampleInvite(token: string): void {
   if (token !== SAMPLE_INVITE) return;
   if (!read().invites.some((invite) => invite.token === SAMPLE_INVITE)) update(addSampleInvite);

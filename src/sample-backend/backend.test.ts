@@ -501,7 +501,8 @@ describe('Team requests', () => {
       expect(await backend.getSession()).toEqual({ state: 'signed-out', reason: 'removed' });
       await expect(backend.listRequests()).rejects.toEqual(refusal('signed-out'));
     }
-    await expect(backend.signIn('jon@example.com', PASSWORD)).rejects.toEqual(refusal('removed'));
+    // The old login is cleared, so the old password is not right any more.
+    await expect(backend.signIn('jon@example.com', PASSWORD)).rejects.toEqual(refusal('no-match'));
     await expect(backend.signIn('jon@example.com', 'wrong')).rejects.toEqual(refusal('no-match'));
   });
 
@@ -590,6 +591,86 @@ describe('the audit log', () => {
       }),
     ).toThrow('cannot be edited or deleted');
     expect(window.localStorage.getItem('dominia-dashboard.sample-data')).toBe(before);
+  });
+});
+
+describe('the same rules as the real backend after the security review', () => {
+  const removeJon = { action: 'remove-access', personId: 'jon', reason: 'Left' } as const;
+  const makeOwner = (id: string) => update((data) => data.people.forEach((person) => person.id === id && (person.role = 'Owner')));
+  const what = () => read().audit.map((entry) => entry.what);
+  const wrong = { kind: 'code', value: '000000' } as const;
+
+  it('S2: counts confirm-code apart from sign-in', async () => {
+    signInAs('tomas');
+    for (let i = 0; i < 5; i++) await backend.signIn('tomas@example.com', 'wrong').catch(() => undefined);
+    await expect(backend.confirmCode(CODE)).resolves.toBeUndefined();
+    await expect(backend.signIn('tomas@example.com', PASSWORD)).rejects.toEqual(refusal('paused'));
+    for (let i = 0; i < 4; i++) await expect(backend.confirmCode(wrong)).rejects.toEqual(refusal('no-match'));
+    await expect(backend.confirmCode(wrong)).rejects.toEqual(refusal('paused'));
+  });
+
+  it('S3: says when a reset leaves fewer than two Owners who can sign in', async () => {
+    signInAs('mira');
+    expect(await backend.getPerson('tomas')).toMatchObject({ resetLeavesTooFewOwners: true });
+    expect(await backend.getPerson('jon')).toMatchObject({ resetLeavesTooFewOwners: false });
+    const asked = await backend.requestTeamChange({ action: 'reset-sign-in', personId: 'tomas', reason: 'x' });
+    expect(asked.leavesTooFewOwners).toBe(true);
+    makeOwner('jon');
+    expect((await backend.listRequests()).map((request) => request.leavesTooFewOwners)).toEqual([false, false]);
+  });
+
+  it('S4: sending the email again ends what was started with the old link', async () => {
+    const { id } = await approved({ action: 'reset-sign-in', personId: 'jon', reason: 'x' });
+    const { pendingId } = await backend.acceptInvite(read().invites[0]?.token ?? '', 'the password of a thief');
+    await backend.sendEmail(id);
+    await expect(backend.linkAuthenticator(pendingId, CODE.value)).rejects.toEqual(refusal('signed-out'));
+  });
+
+  it('S6: a recovery code at sign-in ends the other sessions, and is written down with the new app', async () => {
+    const laptop = signInAs('mira');
+    const first = await backend.signIn('mira@example.com', PASSWORD);
+    const link = await backend.finishSignIn(first.pendingId, { kind: 'recovery', value: 'MIRA-1111' });
+    sessionCookie.set(laptop);
+    expect(await backend.getSession()).toEqual({ state: 'signed-out', reason: 'sign-in-reset' });
+    await backend.linkAuthenticator(link?.pendingId ?? '', CODE.value);
+    expect(what().slice(-2)).toEqual(['Used a recovery code to sign in', 'Linked a new authenticator app']);
+  });
+
+  it('S6: writes one entry for a pause, and none for an email that is not staff', async () => {
+    for (const email of ['jon@example.com', 'nobody@example.com']) {
+      for (let i = 0; i < 7; i++) await backend.signIn(email, 'wrong').catch(() => undefined);
+    }
+    expect(what().slice(1)).toEqual(['Sign-in was paused for Jon']);
+  });
+
+  it('S7: cancels the requests of an Owner who is removed or gets another role', async () => {
+    makeOwner('jon');
+    for (const change of [{ ...removeJon, action: 'change-role', role: 'Viewer' }, removeJon] as const) {
+      makeOwner('jon');
+      signInAs('jon');
+      const theirs = await backend.requestTeamChange({ action: 'remove-access', personId: 'nia', reason: 'x' });
+      await approved(change);
+      expect((await backend.listRequests()).find(({ id }) => id === theirs.id)).toMatchObject({ status: 'cancelled', decidedBy: 'Tomas' });
+    }
+  });
+
+  it('S7: refuses to approve a request of someone who is no longer an Owner', async () => {
+    makeOwner('jon');
+    signInAs('jon');
+    const { id } = await backend.requestTeamChange({ action: 'remove-access', personId: 'nia', reason: 'x' });
+    update((data) => data.people.forEach((person) => person.id === 'jon' && (person.role = 'Viewer')));
+    signInAs('mira');
+    await expect(backend.approveRequest(id)).rejects.toMatchObject({ code: 'conflict', message: expect.stringContaining('no longer an Owner') });
+  });
+
+  it('S9: the 10 minutes start when the code was entered, not at the end of linking', async () => {
+    const first = await backend.signIn('mira@example.com', PASSWORD);
+    const link = await backend.finishSignIn(first.pendingId, { kind: 'recovery', value: 'MIRA-1111' });
+    await backend.linkAuthenticator(link?.pendingId ?? '', CODE.value);
+    later(9 * MINUTE);
+    await backend.finishLinking(link?.pendingId ?? '');
+    later(MINUTE + 1);
+    await expect(backend.requestTeamChange(removeJon)).rejects.toEqual(refusal('code-needed'));
   });
 });
 

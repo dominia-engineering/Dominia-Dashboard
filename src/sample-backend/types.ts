@@ -99,7 +99,8 @@ export interface AuditEntry {
   readonly oldValue: string;
   readonly newValue: string;
   readonly reason: string;
-  readonly requestId: string;
+  /** Null for an entry about signing in. */
+  readonly requestId: string | null;
 }
 
 export interface SampleData {

@@ -25,6 +25,20 @@ export function addAudit(
   });
 }
 
+/** Writes down something about signing in. Without a person, nobody had signed in yet. */
+export function addEvent(data: SampleData, who: Person | null, what: string, reason = ''): void {
+  data.audit.push({
+    id: crypto.randomUUID(),
+    at: Date.now(),
+    who: who?.name ?? 'Not signed in',
+    what,
+    oldValue: '',
+    newValue: '',
+    reason,
+    requestId: null,
+  });
+}
+
 /** Newest first. */
 export function listAuditEntries(): Promise<readonly AuditEntry[]> {
   return respond('page data', () => {

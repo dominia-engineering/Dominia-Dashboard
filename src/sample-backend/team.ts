@@ -1,6 +1,6 @@
 import { ApiError } from '../shared/api-error';
 import type { Role } from '../shared/roles';
-import { hasLiveInvite, hasLiveLink, inviteOf, signInSetupOf, waitingAbout } from './requests';
+import { hasLiveInvite, hasLiveLink, inviteOf, leavesTooFewOwners, signInSetupOf, waitingAbout } from './requests';
 import { requireRole } from './sessions';
 import { respond, showEmpty } from './simulate';
 import { read } from './store';
@@ -41,6 +41,7 @@ export interface PersonDetails extends StaffRow {
   email: string;
   signIns: readonly SignIn[];
   hasSignInToReset: boolean;
+  resetLeavesTooFewOwners: boolean;
   /** What a reset would replace. */
   signInSetup: string;
   /** At most two: a removal may wait beside one other request. */
@@ -111,6 +112,7 @@ export function getPerson(id: string): Promise<PersonDetails> {
       email: person.email,
       signIns: showEmpty() ? [] : person.signIns,
       hasSignInToReset: person.state === 'active',
+      resetLeavesTooFewOwners: leavesTooFewOwners(data, person),
       signInSetup: signInSetupOf(person),
       waiting: waitingAbout(data, person.email).map((request) => ({
         id: request.id,
