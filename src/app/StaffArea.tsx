@@ -5,20 +5,24 @@ import { roleIn } from '../shared/roles';
 import { useSession } from '../shared/session';
 import { ButtonLink } from '../shared/ui/Button';
 import { PageHeader } from '../shared/ui/Layout';
-import { EmptyMessage, LoadingMessage } from '../shared/ui/StateMessage';
+import { EmptyMessage, ErrorMessage, LoadingMessage } from '../shared/ui/StateMessage';
 import { featuresFor, landingFor, type Feature } from './feature';
 import { Menu } from './Menu';
 import styles from './shell.module.css';
 
 /** Everything behind sign-in. Visitors who are not signed in go to the sign-in page and come back. */
 export function StaffArea({ features }: { features: readonly Feature[] }) {
-  const { session } = useAuth();
+  const { session, failed, refresh } = useAuth();
   const { pathname, search } = useLocation();
 
   if (!session) {
     return (
       <main className={styles.main}>
-        <LoadingMessage />
+        {failed ? (
+          <ErrorMessage what="The dashboard did not load" changed="Nothing changed." onRetry={() => void refresh()} />
+        ) : (
+          <LoadingMessage />
+        )}
       </main>
     );
   }

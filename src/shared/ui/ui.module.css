@@ -238,6 +238,7 @@
   border: 1px solid var(--edge-panel);
   border-radius: 2px;
   background: linear-gradient(180deg, rgba(7, 49, 209, 0.16), rgba(7, 49, 209, 0.05)), #060814;
+  overflow-wrap: anywhere;
 }
 
 .change {

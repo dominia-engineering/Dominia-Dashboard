@@ -53,6 +53,15 @@
   justify-items: start;
 }
 
+.qr {
+  justify-self: center;
+  width: 184px;
+  height: 184px;
+  border-radius: 2px;
+  /* Phones read dark on light only. */
+  background: #fff;
+}
+
 .key {
   font: 600 16px/24px var(--font-body);
   letter-spacing: 1px;

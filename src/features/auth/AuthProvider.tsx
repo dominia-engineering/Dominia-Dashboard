@@ -4,6 +4,7 @@ import { LIMITS } from '../../shared/limits';
 import { CodeCancelled, SessionContext, type StaffSession } from '../../shared/session';
 import { Button } from '../../shared/ui/Button';
 import { Dialog } from '../../shared/ui/Dialog';
+import { Actions } from '../../shared/ui/Layout';
 import * as api from './api';
 import { AuthContext, type Auth } from './auth-context';
 import { CodeForm } from './CodeForm';
@@ -12,21 +13,45 @@ import type { Proof, SessionInfo } from './types';
 
 const ACTIVITY_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel'] as const;
 /** Activity is reported at most this often. */
-const REPORT_EVERY_MS = 5_000;
+const REPORT_EVERY_MS = 30_000;
+/** While the warning is open, another tab may keep the session active: look this often. */
+const RECHECK_MS = 10_000;
+/** After the end, until the backend agrees that it is over. */
+const RECHECK_ENDED_MS = 2_000;
 
 type Checked = SessionInfo & { checkedAt: number };
+const endOf = ({ idleEndsAt, endsAt }: { idleEndsAt: number; endsAt: number }) => Math.min(idleEndsAt, endsAt);
 type Question = { resolve: () => void; reject: (reason: Error) => void };
 
 /** Knows who is signed in, watches the time limits and asks for the code again when needed. */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Checked | null>(null);
+  const [failed, setFailed] = useState(false);
   const [question, setQuestion] = useState<Question | null>(null);
+  const [signOutFailed, setSignOutFailed] = useState(false);
   const latest = useRef(0);
+  const askedAt = useRef(0);
 
   const refresh = useCallback(async () => {
     const mine = ++latest.current;
-    const info = await api.getSession();
-    if (mine === latest.current) setSession({ ...info, checkedAt: Date.now() });
+    askedAt.current = Date.now();
+    try {
+      const info = await api.getSession();
+      if (mine !== latest.current) return;
+      setFailed(false);
+      setSession({ ...info, checkedAt: Date.now() });
+      // The next sign-in must not start with an old question.
+      if (info.state === 'signed-out') setQuestion(null);
+    } catch {
+      if (mine !== latest.current) return;
+      setFailed(true);
+      // Without an answer the page stays as it is, but never longer than the session can last.
+      setSession((current) =>
+        current?.state === 'signed-in' && Date.now() >= endOf(current)
+          ? { state: 'signed-out', reason: 'idle', checkedAt: Date.now() }
+          : current,
+      );
+    }
   }, []);
 
   // A removal, a reset or a role change made in another tab reaches this tab through here.
@@ -43,9 +68,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!signedIn) return;
-    const { endsAt } = signedIn;
+    const end = endOf(signedIn);
     const check = () => {
-      if (Date.now() >= Math.min(warnAt, endsAt)) void refresh();
+      const now = Date.now();
+      const [due, wait] = now >= end ? [end, RECHECK_ENDED_MS] : [warnAt, RECHECK_MS];
+      if (now >= due && (askedAt.current < due || now - askedAt.current >= wait)) void refresh();
     };
     const timer = setInterval(check, 1000);
     // Browsers slow timers down in hidden tabs, so check at once when the tab is opened again.
@@ -57,7 +84,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [signedIn, warnAt, refresh]);
 
   const stayActive = useCallback(async () => {
-    await api.keepSessionActive();
+    // Without an answer the check below still tells how long is left.
+    await api.keepSessionActive().catch(() => undefined);
     await refresh();
   }, [refresh]);
 
@@ -78,9 +106,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [watchActivity, stayActive]);
 
   const signOut = useCallback(async () => {
-    await api.signOut();
+    setSignOutFailed(false);
+    try {
+      await api.signOut();
+    } catch {
+      setSignOutFailed(true);
+      return;
+    }
     // Set here, not by a check: only this moment is a chosen sign-out, with no page to return to.
     latest.current += 1;
+    setQuestion(null);
     setSession({ state: 'signed-out', reason: 'signed-out', checkedAt: Date.now() });
   }, []);
 
@@ -94,7 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return action();
   }, []);
 
-  const auth = useMemo<Auth>(() => ({ session, refresh }), [session, refresh]);
+  const auth = useMemo<Auth>(() => ({ session, failed, refresh }), [session, failed, refresh]);
   const person = signedIn?.person;
   const { id, name, role } = person ?? {};
   const staffSession = useMemo<StaffSession | null>(
@@ -118,10 +153,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             }}
           />
         )}
+        {signedIn && signOutFailed && (
+          <Dialog title="You are still signed in" onCancel={() => setSignOutFailed(false)}>
+            <p>The dashboard did not answer, so you were not signed out.</p>
+            <Actions>
+              <Button main onClick={() => void signOut()}>
+                Try again
+              </Button>
+              <Button onClick={() => setSignOutFailed(false)}>Cancel</Button>
+            </Actions>
+          </Dialog>
+        )}
         {signedIn && showWarning && (
           <IdleWarning
-            endsAt={Math.min(signedIn.idleEndsAt, signedIn.endsAt)}
-            now={signedIn.checkedAt}
+            endsAt={endOf(signedIn)}
             onStay={() => void stayActive()}
             onSignOut={() => void signOut()}
           />

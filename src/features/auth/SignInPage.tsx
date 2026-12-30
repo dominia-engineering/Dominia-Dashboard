@@ -31,7 +31,17 @@ export function SignInPage() {
 
   if (session?.state === 'signed-in') return <Navigate to={returnAddress(state)} replace />;
 
-  if (next?.step === 'link') return <LinkAuthenticator pendingId={next.pendingId} replacesPhone onDone={refresh} />;
+  // Too long since the password: go back to the first step and say why.
+  const startAgain = () => {
+    setNext(null);
+    setLostPhone(false);
+    setStartedAgain(true);
+  };
+
+  if (next?.step === 'link') {
+    // Without a lost phone this is the first sign-in of one of the first two Owners.
+    return <LinkAuthenticator setup={next} replacesPhone={lostPhone} onDone={refresh} onExpired={startAgain} />;
+  }
 
   if (next) {
     const finish = async (proof: Proof) => {
@@ -40,11 +50,7 @@ export function SignInPage() {
         if (linkPhone) return setNext(linkPhone);
       } catch (error) {
         if (!hasCode(error, 'signed-out')) throw error;
-        // Too long since the password: go back to the first step and say why.
-        setNext(null);
-        setLostPhone(false);
-        setStartedAgain(true);
-        return;
+        return startAgain();
       }
       await refresh();
     };

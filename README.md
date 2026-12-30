@@ -1,38 +1,49 @@
 # Dominia staff dashboard
 
-A website for Dominia staff. This is Phase 1: Sign in, Team, Approvals and Audit log.
+The website for Dominia staff. This is Phase 1: Sign in, Team, Approvals and Audit log.
 
-**This is not real security.** Everything runs in your browser with made-up data. Sign-in, codes and roles are imitations until a real backend exists. Do not put this version on the internet, and do not type a real password into it.
+It holds no data, passwords or keys of its own. Everything comes from the backend (`src/modules/admin` in `dominia-backend`), which also enforces every rule.
 
-## Run it
+## Run it on your computer
 
-You need Node 20.19 or newer.
+You need Node 20.19 or newer, Docker, and the backend repository.
 
-```
-npm install
-npm run dev
-```
+1. In the backend: `npm install`, then `npm run admin:local -- --reset`. This runs only the dashboard's part, with a local test database and made-up logins and emails. It prints two logins. **Do not use `npm run dev` there: it uses the live database.**
+2. Here: `npm install`, then `npm run dev`.
+3. Open http://localhost:5180 and sign in. Scan the QR code with an authenticator app on your phone.
 
-Open http://localhost:5180.
+To try real staff logins, with the Supabase project for testing, start the backend with `npm run admin:real-login` instead. Set it up first: see "Sign in with the real test project" in the backend's `docs/ADMIN_API.md`.
+
+Invite and reset emails are written to `.admin-local/outbox.txt` in the backend. To act as two people at once, use a second browser or a private window: tabs share one sign-in.
 
 | Command | What it does |
 |---|---|
 | `npm run typecheck` | Checks the types |
 | `npm run lint` | Checks the code, including which part may import which |
-| `npm test` | Runs all tests |
-| `npm run build` | Checks the types and builds into `dist/` |
+| `npm test` | Runs all tests. They need no backend |
+| `npm run build` | Builds the live version into `dist/`, then checks that it holds no sample data, sample logins or keys |
+| `npm run preview` | Shows the built version at the same address |
 
-## Sample logins
+## Put it online
 
-Password: `field-desk-2026`. The 6-digit code is always `417205`.
+All steps, also those for the backend, are in the backend's `docs/ADMIN_GO_LIVE.md`, for Railway and with rules for any other host. Railway serves this website as `Caddyfile` says. For this website:
 
-| Email | Role |
-|---|---|
-| mira@example.com | Owner |
-| tomas@example.com | Owner |
-| jon@example.com | Operations |
+- **Use two addresses of one domain,** such as `dashboard.example.com` for this website and `api.example.com` for the backend. The sign-in cookie works only then. Build with `VITE_ADMIN_API_URL=https://api.example.com`.
+- Do not let this website's host pass `/admin` on to the backend. The backend could then take that host for the caller, so all staff would share one sign-in limit, and a stranger could use it up.
+- The backend setting `ADMIN_DASHBOARD_URL` must be the exact address of this website.
+- The host must answer every other address with `index.html`, so that links such as `/join` open. The secret of an emailed link comes after a `#`, so the host never receives it.
+- The host must use HTTPS and send these headers with every answer:
 
-To act as two people at once, sign in as someone else in a second tab. To start again, press F12, open Console and run `dominiaSample.reset()`.
+  | Header | Why |
+  |---|---|
+  | `Content-Security-Policy: frame-ancestors 'none'` | No other site can show the dashboard inside its own page |
+  | `X-Content-Type-Options: nosniff` | The browser does not guess what kind of file it gets |
+  | `Referrer-Policy: no-referrer` | Other sites are not told which page someone came from |
+  | `Strict-Transport-Security: max-age=31536000` | The browser never uses an address without HTTPS |
+
+- Publish only the `dist/` folder of a build that passed its check.
+
+Never add a Supabase key here. What the backend needs is in its `docs/ADMIN_GO_LIVE.md`.
 
 ## How it is organised
 
@@ -40,9 +51,10 @@ To act as two people at once, sign in as someone else in a second tab. To start 
 src/
   app/              startup, routes, menu, feature list
   features/         one folder per feature: auth, team, approvals, audit-log
-  shared/           buttons, tables, forms, styles, roles, time limits
-  sample-backend/   sample data and every rule; replaced by the real backend later
+  shared/           calls to the backend, buttons, tables, forms, styles, roles, time limits
+  sample-backend/   a stand-in for the backend, for tests only
 eslint/             the rule that keeps these parts separate
+scripts/            the check of the built files
 ```
 
 ## Add or remove a feature
@@ -55,75 +67,47 @@ eslint/             the rule that keeps these parts separate
 <!--
 More detail for developers. GitHub hides this part; open the file to read it.
 
-## Sample logins, in full
+## Calls to the backend
 
-Password for all three: `field-desk-2026`. The 6-digit code is always `417205`.
+- Each feature has one `api.ts` with all its calls. They go through `src/shared/api-client.ts`, which adds the cookie, reads error answers and tells open pages to load again.
+- Pages load again after a change, when someone comes back to the tab, and every 30 seconds. Reading never extends the 30 minutes without activity; `keep-active` does, at most every 30 seconds while someone uses the page.
+- `no-answer` is the only error made here: the answer never came, so a change may or may not have been saved. The message says so.
+- `npm run dev` and `npm run preview` pass `/admin` on to http://127.0.0.1:3100. Set `ADMIN_BACKEND` for another address. The port is 5180 because the backend accepts calls from that address only.
 
-| Email | Role | Recovery codes, one use each |
-|---|---|---|
-| mira@example.com | Owner | MIRA-1111, MIRA-2222 |
-| tomas@example.com | Owner | TOMA-1111, TOMA-2222 |
-| jon@example.com | Operations | JONO-1111, JONO-2222 |
+## Tests
 
-Owners and Operations start on Approvals. Jon can open only that page, and it is empty for now: only Owners decide Team requests.
+`src/test-setup.ts` lets `src/sample-backend/` answer `fetch`, so tests run the real screens and the real `api.ts` files against the same addresses, bodies and errors as the backend. Lint refuses an import of it anywhere else, and the build check looks for its contents. When the backend's answers change, change `src/sample-backend/http.ts` too.
 
-**Two people at once:** open a second tab and sign in as someone else. Each tab has its own sign-in, and both share the same data.
+In tests, `?sample=loading`, `error`, `empty`, `send-error` and `email-fails` in the address make those states.
 
-**Start again:** press F12, open Console, and run `dominiaSample.reset()`. This restores the sample data and signs everyone out. If you used an earlier version, the data starts fresh by itself.
+## Try the harder states
 
-## Try a full change
+With `npm run admin:local` running in the backend:
 
-1. Sign in as Mira. Open Team, then Ravi, then Change role. Choose a role, write a reason and press Send for approval.
-2. In a second tab, sign in as Tomas. The request is in Approvals. Press Approve the role change.
-3. Mira's tab updates by itself. Both steps are in the Audit log, with the old and new values.
-
-**Invite and reset links:** a real backend would email these. Here, after the invite or reset is approved, press F12, open Console, and run `dominiaSample.inviteLinks()`.
+| State | How |
+|---|---|
+| The email was not sent | Create `.admin-local/email-fails`, approve an invite, delete the file, then Send again |
+| Lost phone | "Lost your phone?" on the code screen, then a recovery code |
+| Code asked again | Wait 10 minutes, then send a request |
+| Too few Owners | Ask to remove one of the two Owners |
+| Paused | Get the password wrong 5 times |
+| Did not load | Stop the backend |
 
 ## Rules worth knowing
 
 - Nobody approves their own request. You can withdraw it.
+- An Owner cannot approve or decline their own removal or role change, nor the undo of one. Another Owner decides. They can withdraw it if they asked for it. They also cannot approve a request that would cancel a waiting removal or role change about them.
 - At least two active Owners must remain. A removal or role change that breaks this is refused when it is sent, and again when it is approved.
 - A removal can be sent while another request about the same person waits. If the removal is approved, the other request is cancelled.
+- Fewer than two Owners who can sign in after a reset: the page warns before asking and before approving, but allows it. If nobody can approve any more, the technical team runs `scripts/give-owner-link.mts` in the backend.
+- A code works once. Codes at sign-in and codes while signed in have separate counts of 5 tries for each person.
+- 5 wrong passwords for one email from one internet address pause that email there for 15 minutes; 50 from all addresses together pause it everywhere.
+- When an Owner is removed or gets another role, their waiting requests are cancelled.
 - A reset clears the password, the authenticator app and the recovery codes. The person gets a 24-hour link to set them up again.
-- After signing in with a recovery code, the person must link a new phone first.
+- After signing in with a recovery code, the person must link a new phone first. Their other sessions end at once.
 - Undo is offered for an approved role change that is still in effect. It is a new request and needs approval.
 
-## See each state
-
-Add the ending to the address and press Enter.
-
-| State | Address |
-|---|---|
-| Loading | `/team?sample=loading` |
-| Did not load | `/team?sample=error` |
-| The same for the other pages | `/approvals` or `/audit-log` with `?sample=loading`, `error` or `empty` |
-| Empty staff list | `/team?sample=empty` |
-| Empty sign-in history | `/team/people/jon?sample=empty` |
-| A request is waiting | `/team/people/lena` |
-| No approvals waiting | Sign in as Jon |
-| Your own request | Sign in as Tomas and open `/approvals` |
-| Decision not saved | `/approvals?sample=send-error`, then approve |
-| Code asked before approving | `/approvals?sample=old-code`, then approve |
-| Too few Owners | `/team/people/tomas/remove-access`, then send it |
-| Request not sent | `/team/people/jon/remove-access?sample=send-error`, then send it |
-| Code asked again | `/team/people/jon/remove-access?sample=old-code`, then send it |
-| Warning before sign-out | `/team?sample=idle-warning` |
-| Signed out for safety | `/team?sample=signed-out` |
-| Wrong password or code | Type anything wrong |
-| Too many tries | `/sign-in?sample=paused`, then Continue; or get it wrong 5 times |
-| Removed | `/sign-in?sample=removed`, then Continue |
-| Join the team | `/join/sample-invite`; works once, until you reset |
-| Invite expired | `/join/sample-expired` |
-| Lost phone, then a new phone | "Lost your phone?" on the code screen, then a recovery code |
-| Page for another role | Sign in as Jon and open `/team` |
-
-For the two sign-in states, fill in any email and password first. Sign out before opening them.
-
-## Code notes
-
-Every time and count limit is in `src/shared/limits.ts`.
-
-The lint rule refuses these imports: one feature from another, the sample backend from anywhere but a feature's `api.ts` (tests may use it to set up data), and features or the sample backend from `shared`.
+The times and counts in `src/shared/limits.ts` are for texts and warnings. The backend has its own and decides.
 
 ### Add a feature
 
@@ -131,14 +115,4 @@ The lint rule refuses these imports: one feature from another, the sample backen
 2. Add one line to `src/app/features.ts`: menu name, menu section, icon, route, roles and `load`. Add `landingFor` if some roles should start there, and `badge` to show a number beside its menu name.
 
 The menu, the routes and the role check come from that line. The backend must check the role as well.
-
-### Remove a feature
-
-Delete its folder and its line in `src/app/features.ts`. Nothing else refers to it. For example, to remove the Audit log, delete `src/features/audit-log` and the line that starts with `{ name: 'Audit log'`. Entries are still written, because the backend writes them.
-
-`auth` is the exception: the app needs it.
-
-### Connect a real backend
-
-Rewrite each feature's `api.ts` to call it, then delete `src/sample-backend`. The real backend must enforce every rule itself: roles, the second Owner, the audit log, time limits and paused sign-in. The checks in the browser only help people; they protect nothing.
 -->

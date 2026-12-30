@@ -24,6 +24,9 @@ export interface Invite {
   personId: string;
   expiresAt: number;
   used: boolean;
+  /** The approved request it belongs to. */
+  requestId: string | null;
+  emailSent: boolean;
 }
 
 export type SessionEnd = 'idle' | 'time-limit' | 'removed' | 'sign-in-reset' | 'signed-out';
@@ -96,7 +99,8 @@ export interface AuditEntry {
   readonly oldValue: string;
   readonly newValue: string;
   readonly reason: string;
-  readonly requestId: string;
+  /** Null for an entry about signing in. */
+  readonly requestId: string | null;
 }
 
 export interface SampleData {

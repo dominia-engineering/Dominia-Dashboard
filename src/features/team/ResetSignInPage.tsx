@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { Callout, Help } from '../../shared/ui/Layout';
+import { Callout, Help, TooFewOwnersWarning } from '../../shared/ui/Layout';
 import { PersonAction } from './PersonAction';
 import { RequestForm } from './RequestForm';
 
@@ -19,7 +19,9 @@ export function ResetSignInPage() {
             cancelTo={`/team/people/${person.id}`}
             buildChange={(reason) => ({ action: 'reset-sign-in', personId: person.id, reason })}
             onSent={() => navigate(`/team/people/${person.id}`)}
-          />
+          >
+            {person.resetLeavesTooFewOwners && <TooFewOwnersWarning name={person.name} />}
+          </RequestForm>
         ) : (
           <Callout title="Nothing to reset">
             <Help>{person.name} has not set up sign-in yet.</Help>

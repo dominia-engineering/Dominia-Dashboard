@@ -3,7 +3,7 @@ import path from 'node:path';
 /**
  * Keeps the parts of the app separate, so a feature can be added or deleted on its own:
  * - a feature never imports another feature;
- * - only a feature's own api.ts talks to the sample backend (tests may too, to set up data);
+ * - only tests use the sample backend, so sample data can never reach a live build;
  * - shared code imports nothing from features, app or the sample backend;
  * - features do not import from app, and the sample backend uses only shared code.
  */
@@ -23,8 +23,7 @@ function problem(from, to, isTest) {
     if (from.name === 'sample-backend') return 'The sample backend must not import a feature.';
   }
   if (to.name === 'sample-backend' && from.name !== 'sample-backend' && !isTest) {
-    const isDataCallFile = from.name === 'features' && from.rest === 'api.ts';
-    if (!isDataCallFile) return "Only a feature's api.ts may import the sample backend.";
+    return 'Only tests may import the sample backend.';
   }
   if (to.name === 'app' && from.name !== 'app') return `Code in "${from.name}" must not import from app.`;
   return null;
@@ -36,7 +35,7 @@ export default {
     const srcDir = path.join(context.cwd, 'src');
     const from = areaOf(context.filename, srcDir);
     if (!from) return {};
-    const isTest = /\.test\.tsx?$/.test(context.filename);
+    const isTest = /\.test\.tsx?$/.test(context.filename) || from.name === 'test-setup.ts';
 
     function check(node) {
       const value = node?.value;

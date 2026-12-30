@@ -29,6 +29,15 @@ export function messageFor(error: unknown): Message {
   if (hasCode(error, 'invite-expired')) return { text: MESSAGES.inviteExpired, next: 'Ask an Owner for a new one.' };
   if (hasCode(error, 'reset-expired')) return { text: 'This reset link has expired.', next: 'Ask an Owner for a new one.' };
   if (hasCode(error, 'invite-used')) return { text: 'This link has already been used.', next: 'Sign in instead.' };
+  // Only linking an app answers this: it worked before, but the answer with the recovery codes was lost.
+  if (hasCode(error, 'conflict')) {
+    return {
+      text: 'Your authenticator app is already linked.',
+      next: 'Sign in with your password and a code. If you did not save your recovery codes, ask an Owner for a reset.',
+    };
+  }
+  if (hasCode(error, 'invalid')) return { text: error.message };
+  if (hasCode(error, 'no-answer')) return { text: 'The dashboard did not answer.', next: 'Try again.' };
   return { text: 'The dashboard did not answer. Nothing changed.', next: 'Try again.' };
 }
 

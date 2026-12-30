@@ -2,7 +2,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetSampleData } from '../sample-backend/store';
 import { signInAs } from '../sample-backend/testing';
 import { App } from './App';
@@ -60,6 +60,17 @@ describe('roles', () => {
     open('/', []);
     expect(await screen.findByText('Nothing for Owner yet')).toBeVisible();
   });
+});
+
+it('says when the backend does not answer, and loads on Try again', async () => {
+  signInAs('mira');
+  const answer = window.fetch;
+  vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+  open('/');
+  expect(await screen.findByRole('alert')).toHaveTextContent('The dashboard did not load');
+  vi.stubGlobal('fetch', answer);
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(await screen.findByRole('heading', { name: 'Staff page' })).toBeVisible();
 });
 
 describe('a number in the menu', () => {

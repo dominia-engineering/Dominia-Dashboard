@@ -1,6 +1,6 @@
 import { Button } from '../../shared/ui/Button';
 import { FormError } from '../../shared/ui/Fields';
-import { Actions, Callout, ChangePreview, Help } from '../../shared/ui/Layout';
+import { Actions, Callout, ChangePreview, Help, TooFewOwnersWarning } from '../../shared/ui/Layout';
 import * as api from './api';
 import styles from './approvals.module.css';
 import { AskedBy } from './AskedBy';
@@ -29,6 +29,7 @@ export function WaitingDetails({ request, related, onDeciding }: WaitingDetailsP
       <Callout title={effect.title}>
         <Help>{effect.help}</Help>
       </Callout>
+      {request.leavesTooFewOwners && <TooFewOwnersWarning name={request.personName} />}
       {request.action === 'remove-access' &&
         related.map((other) => (
           <Callout key={other.id} title={other.title}>
@@ -49,6 +50,8 @@ export function WaitingDetails({ request, related, onDeciding }: WaitingDetailsP
               Withdraw
             </Button>
           </>
+        ) : request.aboutYou ? (
+          <span className={styles.mustWait}>This is about you, so another Owner must decide it</span>
         ) : (
           <>
             <Button main aria-disabled={busy} onClick={() => void decide(api.approve, 'Not approved.')}>

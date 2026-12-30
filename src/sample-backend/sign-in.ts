@@ -1,10 +1,12 @@
 import { ApiError } from '../shared/api-error';
 import { LIMITS } from '../shared/limits';
 import type { Role } from '../shared/roles';
+import { addEvent } from './audit';
 import {
   acceptProof,
   checkNotPaused,
   clearFailedTries,
+  codeKey,
   countFailedTry,
   findByEmail,
   hashPassword,
@@ -12,7 +14,7 @@ import {
   type Proof,
 } from './credentials';
 import { SAMPLE_CODE } from './seed';
-import { startSession } from './sessions';
+import { endSessions, startSession } from './sessions';
 import { prepareSampleInvite, respond } from './simulate';
 import { read, update } from './store';
 import type { Invite, PendingSignIn, Person, SampleData } from './types';
@@ -58,6 +60,11 @@ function findPending(data: SampleData, id: string): { pending: PendingSignIn; pe
   return { pending, person };
 }
 
+function clearSignInTries(data: SampleData, person: Person): void {
+  clearFailedTries(data, person.email);
+  clearFailedTries(data, codeKey(person));
+}
+
 function removePending(data: SampleData, id: string): void {
   data.pending = data.pending.filter((item) => item.id !== id);
 }
@@ -69,9 +76,7 @@ export function signIn(email: string, password: string): Promise<NextStep> {
     const result = update((data) => {
       checkNotPaused(data, email);
       const person = findByEmail(data, email);
-      if (!person || person.state === 'invited' || person.passwordHash !== hash) return countFailedTry(data, email);
-      // Said only after the right password, so a stranger cannot find out who used to work here.
-      if (person.state === 'removed') return new ApiError('removed', 'Access was removed.');
+      if (!person || person.state === 'invited' || person.passwordHash !== hash) return countFailedTry(data, email, person);
       return addPending(data, person, 'code');
     }, { quiet: true });
     if (result instanceof ApiError) throw result;
@@ -87,11 +92,17 @@ export function finishSignIn(pendingId: string, proof: Proof): Promise<NextStep 
   return respond('sign-in', () => {
     const result = update((data) => {
       const { pending, person } = findPending(data, pendingId);
-      checkNotPaused(data, person.email);
-      if (pending.step !== 'code' || !acceptProof(person, proof)) return countFailedTry(data, person.email);
-      clearFailedTries(data, person.email);
+      checkNotPaused(data, codeKey(person));
+      if (pending.step !== 'code' || !acceptProof(person, proof)) return countFailedTry(data, codeKey(person), person);
+      clearSignInTries(data, person);
       removePending(data, pendingId);
-      if (proof.kind === 'recovery') return addPending(data, person, 'link', { method: 'Recovery code' });
+      if (proof.kind === 'recovery') {
+        // Whoever has the phone may also have a browser that is still signed in.
+        endSessions(data, person.id, 'sign-in-reset');
+        data.pending = data.pending.filter((item) => item.personId !== person.id);
+        addEvent(data, person, 'Used a recovery code to sign in');
+        return addPending(data, person, 'link', { method: 'Recovery code' });
+      }
       startSession(data, person, 'Authenticator code');
       return null;
     });
@@ -136,12 +147,16 @@ export function linkAuthenticator(pendingId: string, code: string): Promise<stri
   return respond('other', () => {
     const result = update((data) => {
       const { pending, person } = findPending(data, pendingId);
-      checkNotPaused(data, person.email);
+      checkNotPaused(data, codeKey(person));
       if (pending.step !== 'link' || pending.linkedAt) throw new ApiError('conflict', 'Already linked.');
       const invite = pending.inviteToken ? findInvite(data, pending.inviteToken).invite : null;
-      if (code !== SAMPLE_CODE) return countFailedTry(data, person.email);
-      clearFailedTries(data, person.email);
-      if (invite) invite.used = true;
+      if (code !== SAMPLE_CODE) return countFailedTry(data, codeKey(person), person);
+      clearSignInTries(data, person);
+      if (invite) {
+        invite.used = true;
+        addEvent(data, person, invite.kind === 'reset' ? 'Used the reset link' : 'Used the invite link');
+      }
+      addEvent(data, person, 'Linked a new authenticator app');
       pending.linkedAt = Date.now();
       person.state = 'active';
       if (pending.newPasswordHash) person.passwordHash = pending.newPasswordHash;
@@ -161,7 +176,8 @@ export function finishLinking(pendingId: string): Promise<void> {
       const { pending, person } = findPending(data, pendingId);
       if (!pending.linkedAt) throw new ApiError('conflict', 'Link an authenticator app first.');
       removePending(data, pendingId);
-      startSession(data, person, pending.method);
+      // The code was entered before the recovery codes were saved.
+      startSession(data, person, pending.method, pending.linkedAt);
     }),
   );
 }

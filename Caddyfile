@@ -1,0 +1,24 @@
+# How Railway serves the website after `npm run build`. Railway's builder (Railpack) finds this file by
+# its name and puts the built files in /app/dist. All steps: docs/ADMIN_GO_LIVE.md in the backend.
+{
+	admin off
+	persist_config off
+	# Railway does HTTPS and passes plain HTTP on to this port.
+	auto_https off
+}
+
+:{$PORT:8080} {
+	# On every answer, also an error.
+	header Content-Security-Policy "frame-ancestors 'none'"
+	header X-Content-Type-Options nosniff
+	header Referrer-Policy no-referrer
+	header Strict-Transport-Security max-age=31536000
+	# The browser asks each time if there is a newer version.
+	header Cache-Control no-cache
+
+	root * /app/dist
+	encode zstd gzip
+	# Links such as /join are pages of the dashboard, not files.
+	try_files {path} /index.html
+	file_server
+}

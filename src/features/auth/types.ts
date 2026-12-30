@@ -7,9 +7,15 @@ export type SessionInfo =
   | { state: 'signed-out'; reason: SignedOutReason | null };
 
 /** What comes after the password: enter a code, or link an authenticator app first. */
-export interface NextStep {
+export type NextStep = { pendingId: string; step: 'code' } | LinkStep;
+
+export interface LinkStep {
   pendingId: string;
-  step: 'code' | 'link';
+  step: 'link';
+  /** The address of an image, for <img>. */
+  qrCode: string;
+  /** The same key as in the QR code, to type in. */
+  setupKey: string;
 }
 
 /** A link to join, or to set up sign-in again after a reset. */

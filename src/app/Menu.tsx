@@ -77,7 +77,6 @@ export function Menu({ features }: { features: readonly Feature[] }) {
           <button type="button" className={styles.signOut} onClick={signOut}>
             Sign out
           </button>
-          <small>All names and numbers are samples.</small>
         </footer>
       </div>
     </nav>

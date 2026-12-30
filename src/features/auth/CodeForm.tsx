@@ -44,7 +44,7 @@ function CodeStep({ submitLabel, onProof, onLostPhone }: StepProps & { onLostPho
     <form className={styles.form} onSubmit={onSubmit} noValidate>
       <CodeField
         label="From your authenticator app"
-        help="The code changes every 30 seconds."
+        help="Each code works once. A new one comes every 30 seconds."
         value={code}
         onChange={setCode}
         error={fieldError}

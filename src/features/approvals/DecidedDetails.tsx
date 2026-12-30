@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { fullTime } from '../../shared/format-time';
+import { fullTime, timeLeft } from '../../shared/format-time';
+import { LIMITS } from '../../shared/limits';
 import { Button } from '../../shared/ui/Button';
 import { FormError, TextArea } from '../../shared/ui/Fields';
 import { Actions, Callout, ChangePreview, ChangeResult, Facts, Help, Stack } from '../../shared/ui/Layout';
@@ -12,13 +13,14 @@ import { outcomeOf, resultOf, STATUS } from './wording';
 interface DecidedDetailsProps {
   request: ApprovalRequest;
   now: number;
-  /** The undo form was sent or cancelled, so the keyboard needs a new place. */
-  onUndoClosed: () => void;
+  /** The buttons that were used are gone, so the keyboard needs a new place. */
+  onDone: () => void;
 }
 
-export function DecidedDetails({ request, now, onUndoClosed }: DecidedDetailsProps) {
+export function DecidedDetails({ request, now, onDone }: DecidedDetailsProps) {
   const { status, decidedAt, decidedBy } = request;
   const outcome = outcomeOf(request);
+  const [emailSent, setEmailSent] = useState(false);
   const wasDecided = status === 'approved' || status === 'declined';
   return (
     <>
@@ -26,6 +28,21 @@ export function DecidedDetails({ request, now, onUndoClosed }: DecidedDetailsPro
       <Callout title={outcome.title}>
         <Help>{outcome.help}</Help>
       </Callout>
+      {request.linkEmail === 'not-sent' && (
+        <EmailAgain
+          request={request}
+          now={now}
+          onSent={() => {
+            setEmailSent(true);
+            onDone();
+          }}
+        />
+      )}
+      {request.linkEmail === 'sent' && emailSent && (
+        <Callout title="The email was sent" role="status">
+          <Help>It went to {request.email}.</Help>
+        </Callout>
+      )}
       <AskedBy request={request} />
       <Facts
         items={[
@@ -33,7 +50,43 @@ export function DecidedDetails({ request, now, onUndoClosed }: DecidedDetailsPro
           [wasDecided ? 'Decided' : STATUS[status], decidedAt === null ? '' : `${fullTime(decidedAt, now)}, by ${decidedBy}`],
         ]}
       />
-      {request.undo && <Undo request={request} onClosed={onUndoClosed} />}
+      {request.undo && <Undo request={request} onClosed={onDone} />}
+    </>
+  );
+}
+
+/** The approval stands, but the person has no link yet. */
+function EmailAgain({ request, now, onSent }: { request: ApprovalRequest; now: number; onSent: () => void }) {
+  const { busy, problem, run, fail } = useAction();
+
+  async function send() {
+    let sent = false;
+    const answered = await run(async () => {
+      sent = await api.sendEmail(request.id);
+    }, 'The email was not sent.');
+    if (!answered) return;
+    if (sent) onSent();
+    else fail('The email was not sent this time either. Wait a moment, then try again.');
+  }
+
+  return (
+    <>
+      <Callout title="The email was not sent" role="status">
+        <Help>
+          {request.personName} has no link yet. Send it again to {request.email}.
+          {request.decidedAt !== null && ` It can be used for ${timeLeft(request.decidedAt + LIMITS.inviteLifetimeMs, now)} more.`}
+        </Help>
+      </Callout>
+      {problem && (
+        <FormError>
+          <span>{problem}</span>
+        </FormError>
+      )}
+      <Actions>
+        <Button main aria-disabled={busy} onClick={() => void send()}>
+          Send again
+        </Button>
+      </Actions>
     </>
   );
 }

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { whyItFailed } from '../../shared/api-error';
+import { changeFailed } from '../../shared/api-error';
 import { CodeCancelled, useSession } from '../../shared/session';
 
 /**
@@ -12,6 +12,13 @@ export function useAction() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
+  /** Shows a problem, if there is one, and lets the person try again. */
+  function fail(text: string | null) {
+    setProblem(text);
+    running.current = false;
+    setBusy(false);
+  }
+
   /** `failed` starts the message, for example "Not approved." Returns whether it worked. */
   async function run(action: () => Promise<void>, failed: string): Promise<boolean> {
     if (running.current) return false;
@@ -22,12 +29,11 @@ export function useAction() {
       await withFreshCode(action);
       return true;
     } catch (error) {
-      if (!(error instanceof CodeCancelled)) setProblem(`${failed} ${whyItFailed(error)} Nothing changed.`);
-      running.current = false;
-      setBusy(false);
+      if (!(error instanceof CodeCancelled)) fail(changeFailed(failed, error));
+      else fail(null);
       return false;
     }
   }
 
-  return { busy, problem, run };
+  return { busy, problem, run, fail };
 }

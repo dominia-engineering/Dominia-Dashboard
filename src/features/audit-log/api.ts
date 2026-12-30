@@ -1,6 +1,11 @@
 /** Every Audit log call to the backend. Reading is all there is: entries cannot be changed. */
-import * as backend from '../../sample-backend';
+import { get, onRefresh } from '../../shared/api-client';
 import type { AuditEntry } from './types';
 
-export const listEntries = (): Promise<readonly AuditEntry[]> => backend.listAuditEntries();
-export const onNewEntry = (listener: () => void): (() => void) => backend.subscribe(listener);
+/** The backend sends at most this many at a time, the newest first. */
+export const MOST_ENTRIES = 500;
+
+/** The newest entries, or the ones that came before the entry with this id. */
+export const listEntries = (before?: string): Promise<readonly AuditEntry[]> =>
+  get(before ? `/audit-log?before=${encodeURIComponent(before)}` : '/audit-log');
+export const onNewEntry = onRefresh;

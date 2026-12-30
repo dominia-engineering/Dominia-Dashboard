@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes, type InitialEntry } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes, useLocation, type InitialEntry } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { read, resetSampleData, sessionCookie, update } from '../../sample-backend/store';
 import { decideInAnotherTab, signInAs, waitingRequest } from '../../sample-backend/testing';
@@ -17,10 +17,11 @@ function Inside() {
 }
 
 function Greeting() {
-  const { person, withFreshCode } = useSession();
+  const { person, signOut, withFreshCode } = useSession();
   return (
     <>
       <p>Hello {person.name}</p>
+      <button onClick={signOut}>Sign out</button>
       <button
         onClick={() =>
           void withFreshCode(() => requestTeamChange({ action: 'remove-access', personId: 'nia', reason: 'Left' })).catch(
@@ -34,15 +35,23 @@ function Greeting() {
   );
 }
 
+/** What the address bar of a browser would show. */
+function Address() {
+  const { pathname, search, hash } = useLocation();
+  return <span data-testid="address">{`${pathname}${search}${hash}`}</span>;
+}
+
 function open(path: InitialEntry = '/') {
   render(
     <MemoryRouter initialEntries={[path]}>
       <AuthProvider>
         <Routes>
           <Route path="/sign-in" element={<SignInPage />} />
-          <Route path="/join/:token" element={<JoinPage />} />
+          <Route path="/join" element={<JoinPage />} />
           <Route path="*" element={<Inside />} />
         </Routes>
+        <Address />
+        <Link to="/join#sample-invite">Another link</Link>
       </AuthProvider>
     </MemoryRouter>,
   );
@@ -124,6 +133,47 @@ describe('sign-in', () => {
     expect(await screen.findByText('Hello Mira')).toBeVisible();
   });
 
+  it('shows the QR code and the key, in groups that are easy to type', async () => {
+    open();
+    await enterPassword();
+    await userEvent.click(await screen.findByRole('button', { name: 'Lost your phone?' }));
+    await userEvent.type(screen.getByLabelText('Recovery code'), 'MIRA-1111{Enter}');
+    expect(await screen.findByRole('img', { name: /QR code/ })).toHaveAttribute('src', expect.stringMatching(/^data:image/));
+    expect(screen.getByText('SAMP LEKE YFOR TEST')).toBeVisible();
+  });
+
+  it('does not speak of a lost phone at the first sign-in of an Owner', async () => {
+    const answer = window.fetch;
+    vi.stubGlobal('fetch', (url: string, init: RequestInit) =>
+      url.endsWith('/sign-in')
+        ? Promise.resolve(Response.json({ pendingId: 'p', step: 'link', qrCode: 'data:image/png,', setupKey: 'KEY' }))
+        : answer(url, init),
+    );
+    open();
+    await enterPassword();
+    expect(await screen.findByRole('heading', { name: 'Link your authenticator app' })).toBeVisible();
+    expect(screen.queryByText(/You used a recovery code/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['signed-out', /You were signed out/, 'status'],
+    ['conflict', /already linked.*ask an Owner for a reset/, 'alert'],
+    ['invalid', /The backend says why/, 'alert'],
+  ])('explains %s while linking an app', async (code, text, role) => {
+    const answer = window.fetch;
+    vi.stubGlobal('fetch', (url: string, init: RequestInit) =>
+      url.endsWith('/link-authenticator')
+        ? Promise.resolve(Response.json({ error: { code, message: 'The backend says why.' } }, { status: 400 }))
+        : answer(url, init),
+    );
+    open();
+    await enterPassword();
+    await userEvent.click(await screen.findByRole('button', { name: 'Lost your phone?' }));
+    await userEvent.type(screen.getByLabelText('Recovery code'), 'MIRA-1111{Enter}');
+    await userEvent.type(await screen.findByLabelText('From your authenticator app'), '417205{Enter}');
+    expect(await screen.findByRole(role)).toHaveTextContent(text);
+  });
+
   it('says what to do about a forgotten password', async () => {
     open();
     expect(await screen.findByText('Forgot your password? Ask an Owner for a reset.')).toBeVisible();
@@ -133,7 +183,7 @@ describe('sign-in', () => {
 describe('joining', () => {
   it('goes from the invite to the dashboard, and shows the codes only after linking', async () => {
     const user = userEvent.setup();
-    open('/join/sample-invite');
+    open('/join#sample-invite');
     await user.click(await screen.findByRole('button', { name: 'Set up account' }));
     await user.type(screen.getByLabelText('New password'), 'short');
     await user.click(button('Continue'));
@@ -159,14 +209,54 @@ describe('joining', () => {
   });
 
   it('shows the invited role, the email and the time left', async () => {
-    open('/join/sample-invite');
+    open('/join#sample-invite');
     expect(await screen.findByText('Support')).toBeVisible();
     expect(screen.getByLabelText('Work email')).toHaveValue('sam@example.com');
     expect(screen.getByText('Invite expires in 23 hours')).toBeVisible();
   });
 
+  it('takes the secret out of the address bar at once, and still sets up the account', async () => {
+    open('/join#sample-invite');
+    expect(await screen.findByLabelText('Work email')).toHaveValue('sam@example.com');
+    expect(screen.getByTestId('address')).toHaveTextContent(/^\/join$/);
+    await userEvent.click(button('Set up account'));
+    await userEvent.type(screen.getByLabelText('New password'), 'a long password');
+    await userEvent.type(screen.getByLabelText('Repeat the password'), 'a long password');
+    await userEvent.click(button('Continue'));
+    await linkApp();
+    expect(await screen.findByText('Hello Sam')).toBeVisible();
+  });
+
+  it('sends the secret only in the body of a call', async () => {
+    const answer = window.fetch;
+    const addresses: string[] = [];
+    vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
+      addresses.push(url);
+      return answer(url, init);
+    });
+    open('/join#sample-invite');
+    await screen.findByLabelText('Work email');
+    expect(addresses.some((url) => url.endsWith('/open-invite'))).toBe(true);
+    expect(addresses.join()).not.toContain('sample-invite');
+  });
+
+  it('says what to do when the page is loaded again without the secret', async () => {
+    open('/join');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Open the link from your email again.');
+    expect(screen.queryByRole('button', { name: 'Set up account' })).not.toBeInTheDocument();
+  });
+
+  it('starts over when another link is opened in the same tab', async () => {
+    open('/join#sample-expired');
+    await screen.findByRole('alert');
+    await userEvent.click(screen.getByRole('link', { name: 'Another link' }));
+    expect(await screen.findByLabelText('Work email')).toHaveValue('sam@example.com');
+    expect(screen.getByTestId('address')).toHaveTextContent(/^\/join$/);
+  });
+
   it('says an invite has expired', async () => {
-    open('/join/sample-expired');
+    open('/join#sample-expired');
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('This invite has expired.');
     expect(alert).toHaveTextContent('Ask an Owner for a new one.');
@@ -180,7 +270,7 @@ describe('a reset link', () => {
     signInAs('mira');
     await approveRequest(waitingRequest('Jon').id);
     sessionCookie.clear();
-    return `/join/${read().invites[0]?.token}`;
+    return `/join#${read().invites[0]?.token}`;
   }
 
   it('sets a new password and links an app on the joining screens', async () => {
@@ -225,6 +315,26 @@ describe('time limits on screen', () => {
     expect(screen.getByRole('dialog', { name: 'Are you still there?' })).toBeInTheDocument();
     await pass(2 * MINUTE);
     expect(screen.getByRole('status')).toHaveTextContent('You were signed out to keep the dashboard safe.');
+  });
+
+  it('signs out by itself at the end when the backend does not answer', async () => {
+    open();
+    await screen.findByText('Hello Mira');
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+    await pass(29 * MINUTE);
+    expect(screen.getByText('Hello Mira')).toBeInTheDocument();
+    await pass(2 * MINUTE);
+    expect(screen.getByRole('status')).toHaveTextContent('You were signed out to keep the dashboard safe.');
+  });
+
+  it('never keeps someone signed in by loading pages', async () => {
+    open();
+    await screen.findByText('Hello Mira');
+    const before = read().sessions.at(-1)?.lastActiveAt;
+    await pass(10 * MINUTE);
+    window.dispatchEvent(new Event('focus'));
+    await pass(MINUTE);
+    expect(read().sessions.at(-1)?.lastActiveAt).toBe(before);
   });
 
   it('stays signed in when asked to', async () => {
@@ -275,6 +385,51 @@ describe('time limits on screen', () => {
     expect(button('Send')).toHaveFocus();
     expect(read().requests).toHaveLength(1);
   });
+});
+
+it('says so when signing out got no answer, and signs out on Try again', async () => {
+  signInAs('mira');
+  open();
+  await screen.findByText('Hello Mira');
+  const answer = window.fetch;
+  vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+  fireEvent.click(button('Sign out'));
+  expect(await screen.findByRole('dialog', { name: 'You are still signed in' })).toBeInTheDocument();
+  expect(screen.getByText('Hello Mira')).toBeInTheDocument();
+  vi.stubGlobal('fetch', answer);
+  fireEvent.click(button('Try again'));
+  expect(await screen.findByLabelText('Work email')).toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+it('does not bring an old code question back after signing in again', async () => {
+  signInAs('mira');
+  update((data) => data.sessions.forEach((session) => (session.lastCodeAt = 0)));
+  open();
+  await screen.findByText('Hello Mira');
+  fireEvent.click(button('Send'));
+  await screen.findByRole('dialog', { name: 'Enter your code' });
+  update((data) => data.sessions.forEach((session) => (session.ended = 'time-limit')));
+  window.dispatchEvent(new Event('focus'));
+  await enterPassword();
+  await userEvent.type(await screen.findByLabelText('From your authenticator app'), '417205{Enter}');
+  expect(await screen.findByText('Hello Mira')).toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+it('goes to sign-in when saving the recovery codes took too long, because the app is already linked', async () => {
+  open('/join#sample-invite');
+  await userEvent.click(await screen.findByRole('button', { name: 'Set up account' }));
+  await userEvent.type(screen.getByLabelText('New password'), 'a long password');
+  await userEvent.type(screen.getByLabelText('Repeat the password'), 'a long password');
+  await userEvent.click(button('Continue'));
+  await userEvent.type(await screen.findByLabelText('From your authenticator app'), '417205');
+  await userEvent.click(button('Link app'));
+  await screen.findByRole('heading', { name: 'Save your recovery codes' });
+  update((data) => data.pending.forEach((pending) => (pending.createdAt = 0)));
+  await userEvent.click(screen.getByLabelText('I have saved these'));
+  await userEvent.click(button('Open the dashboard'));
+  expect(await screen.findByRole('heading', { name: 'Staff sign-in' })).toBeVisible();
 });
 
 it('signs a removed person out at once, with no next step', async () => {

@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
 import { webcrypto } from 'node:crypto';
 import { afterEach, beforeEach, vi } from 'vitest';
+import { answer } from './sample-backend/http';
 
 // Waits end as soon as the screen is ready. The limit only matters on a slow or busy computer.
 configure({ asyncUtilTimeout: 5_000 });
@@ -20,6 +21,8 @@ HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) {
 };
 
 beforeEach(() => {
+  // The screens use their real api.ts files; only the server behind them is a stand-in.
+  vi.stubGlobal('fetch', answer);
   window.localStorage.clear();
   window.sessionStorage.clear();
   window.history.replaceState(null, '', '/');

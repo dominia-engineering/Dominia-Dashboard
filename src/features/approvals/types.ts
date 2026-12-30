@@ -20,6 +20,8 @@ export interface ApprovalRequest {
   askedBy: string;
   askedByRole: Role;
   askedByYou: boolean;
+  /** You would lose your access, or change role, by it. Another Owner decides. */
+  aboutYou: boolean;
   askedAt: number;
   status: RequestStatus;
   decidedBy: string | null;
@@ -28,4 +30,8 @@ export interface ApprovalRequest {
   isCurrent: boolean;
   /** 'blocked' while another request about the same person waits. */
   undo: 'possible' | 'blocked' | null;
+  /** The email with the invite or reset link. Null when there is no link that still works. */
+  linkEmail: 'sent' | 'not-sent' | null;
+  /** For a waiting reset: fewer than two Owners could sign in after it. It is still allowed. */
+  leavesTooFewOwners: boolean;
 }
