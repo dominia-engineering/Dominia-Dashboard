@@ -1,0 +1,28 @@
+.name {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgba(253, 253, 253, 0.3);
+  text-underline-offset: 3px;
+}
+
+.name:hover {
+  text-decoration-color: currentColor;
+}
+
+/* The same widths in every group, so the columns line up below each other. */
+.setting {
+  width: 38%;
+}
+
+.value {
+  width: 22%;
+}
+
+.old {
+  color: var(--bone-muted);
+}
+
+/* A reason can hold one very long word, such as a web address. */
+.reason {
+  overflow-wrap: anywhere;
+}

@@ -1,6 +1,6 @@
 # Dominia staff dashboard
 
-The website for Dominia staff. This is Phase 1: Sign in, Team, Approvals and Audit log.
+The website for Dominia staff. It has Sign in, Team, Approvals and Audit log (Phase 1), and App config (Phase 2, Part A: view only).
 
 It holds no data, passwords or keys of its own. Everything comes from the backend (`src/modules/admin` in `dominia-backend`), which also enforces every rule.
 
@@ -50,7 +50,7 @@ Never add a Supabase key here. What the backend needs is in its `docs/ADMIN_GO_L
 ```
 src/
   app/              startup, routes, menu, feature list
-  features/         one folder per feature: auth, team, approvals, audit-log
+  features/         one folder per feature: auth, team, approvals, audit-log, app-config
   shared/           calls to the backend, buttons, tables, forms, styles, roles, time limits
   sample-backend/   a stand-in for the backend, for tests only
 eslint/             the rule that keeps these parts separate
@@ -93,8 +93,16 @@ With `npm run admin:local` running in the backend:
 | Paused | Get the password wrong 5 times |
 | Did not load | Stop the backend |
 
+## App config
+
+- For Owners and Operations. View only: the page has no button that changes anything, and the backend has no route to ask for a change yet (Phase 2, Part B).
+- **The game does not use saved values yet.** The page and the requests in Approvals say so. Change those texts when Part B connects them.
+- To see the `FLAG_OVERRIDES` warning, start the backend with it, for example `FLAG_OVERRIDES='{"streaks":false}' npm run admin:local` in Git Bash. The warning also appears when its content cannot be read.
+
 ## Rules worth knowing
 
+- Approvals also has requests about settings (`App config`) and `Territory names`. Owners and Operations can ask and withdraw their own. Only another Owner approves or declines, so Operations has no buttons for that and no number in the menu. Operations never sees Team requests.
+- A new name of a territory cannot be approved yet: the backend refuses it, so the page offers Decline only.
 - Nobody approves their own request. You can withdraw it.
 - An Owner cannot approve or decline their own removal or role change, nor the undo of one. Another Owner decides. They can withdraw it if they asked for it. They also cannot approve a request that would cancel a waiting removal or role change about them.
 - At least two active Owners must remain. A removal or role change that breaks this is refused when it is sent, and again when it is approved.
