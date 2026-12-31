@@ -16,5 +16,6 @@ export type { NewOtherRequest, OtherRequestView } from './other-requests';
 export { listHistory, listSettings } from './settings';
 export { listAuditEntries } from './audit';
 export type { AuditEntry } from './types';
+export { renameTerritory, searchTerritories } from './territories';
 export { getPerson, listTeam } from './team';
 export type { PersonDetails, StaffRow, StaffStatus, TeamList } from './team';

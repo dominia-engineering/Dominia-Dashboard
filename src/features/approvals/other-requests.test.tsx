@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -107,17 +107,75 @@ describe('an Owner', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Not approved. This setting changed after the request was made.');
   });
 
-  it('can only decline a territory name, and reads why', async () => {
+  it('approves a new name, and sees that it is live and that only the name changed', async () => {
     await askRename('jon');
     open('mira');
     await userEvent.click(await button(/^Rename Old Harbour/));
     const panel = await details();
-    expect(panel.getByText('Now: Old Harbour')).toBeVisible();
-    expect(panel.getByText('New: New Harbour')).toBeVisible();
-    expect(panel.getByText('Names of territories cannot be changed yet')).toBeVisible();
-    expect(await offered()).toEqual(['Decline']);
+    for (const text of ['Now: Old Harbour', 'New: New Harbour', 'Players see the new name at once', 'Asked by Jon, Operations', 'Misspelled']) {
+      expect(panel.getByText(text)).toBeVisible();
+    }
+    expect(panel.getByText('Only the name changes. The owner, borders, contests and old activity entries stay the same.')).toBeVisible();
+    expect(await offered()).toEqual(['Approve the new name', 'Decline']);
+    await userEvent.click(await button('Approve the new name'));
+    await status('Approved');
+    expect(panel.getByText('Now: New Harbour')).toBeVisible();
+    expect(panel.getByText('Was: Old Harbour')).toBeVisible();
+    expect(panel.getByText('Players see the new name')).toBeVisible();
+    expect(panel.queryByText(/saved values/)).toBeNull();
+    expect(read().territories[0]).toMatchObject({ name: 'New Harbour', city: 'Riverton', district: 'Docks' });
+  });
+
+  it('declines a new name', async () => {
+    await askRename('jon');
+    open('mira');
+    await userEvent.click(await button(/^Rename Old Harbour/));
     await userEvent.click(await button('Decline'));
     await status('Declined');
+    expect((await details()).getByText('Asked for: New Harbour')).toBeVisible();
+    expect(read().territories[0]?.name).toBe('Old Harbour');
+  });
+
+  it.each([
+    ['changed', 'The name of this territory changed after the request was made. Decline it, and ask again if it is still needed.'],
+    ['was deleted', 'This territory no longer exists. Decline the request.'],
+  ])('reads why, when the territory %s while the request waited, and can still decline', async (what, message) => {
+    await askRename('jon');
+    update((data) => {
+      if (what === 'changed') data.territories.forEach((territory) => (territory.name += ' East'));
+      else data.territories = [];
+    });
+    open('mira');
+    await userEvent.click(await button(/^Rename Old Harbour/));
+    await userEvent.click(await button('Approve the new name'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(`Not approved. ${message} Nothing changed.`);
+    await userEvent.click(await button('Decline'));
+    await status('Declined');
+  });
+
+  it('undoes a new name: a second undo waits, and after the approval the first change does not count any more', async () => {
+    const { id } = await askRename('jon');
+    signInAs('tomas');
+    await approveRequest(id);
+    open('mira');
+    await userEvent.click(await button('Decided'));
+    await userEvent.click(await button('Undo this change'));
+    expect(screen.getByText('New: Old Harbour')).toBeVisible();
+    await userEvent.type(screen.getByLabelText('Reason (required)'), 'It was right');
+    await userEvent.click(await button('Send for approval'));
+    expect(await screen.findByText('Undo has to wait: another request about this territory is waiting for approval.')).toBeVisible();
+    cleanup();
+
+    open('tomas');
+    await userEvent.click(await button(/^Rename New Harbour back to Old Harbour/));
+    await userEvent.click(await button('Approve the undo'));
+    await status('Approved');
+    expect(read().territories[0]?.name).toBe('Old Harbour');
+    await userEvent.click(await button('Decided'));
+    await userEvent.click(await button(/^Rename Old Harbour to New Harbour/));
+    expect(await screen.findByText('This took effect, but this territory got another name later or no longer exists.')).toBeVisible();
+    expect(screen.getByText('Changed to: New Harbour')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Undo this change' })).toBeNull();
   });
 
   it('withdraws their own, and cannot decide it', async () => {

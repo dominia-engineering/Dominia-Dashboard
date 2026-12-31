@@ -11,7 +11,7 @@ export async function answer(input: RequestInfo | URL, init: RequestInit = {}): 
   if (method === 'POST' && (new Headers(headers).get('content-type') !== 'application/json' || typeof body !== 'string')) {
     return refuse(400, 'invalid', 'Send JSON.');
   }
-  const [, id = ''] = /^\/admin\/(?:team|approvals|app-config)\/([^/]+)(?:\/[^/]+)?$/.exec(path) ?? [];
+  const [, id = ''] = /^\/admin\/(?:team|approvals|app-config|territories)\/([^/]+)(?:\/[^/]+)?$/.exec(path) ?? [];
   const route = id && id !== 'requests' ? `${method} ${path.replace(`/${id}`, '/:id')}` : `${method} ${path}`;
   const work = ROUTES[route];
   if (!work) return refuse(404, 'not-found', `No such address: ${route}`);
@@ -65,5 +65,7 @@ const ROUTES: Record<string, (body: any, id: string, query: URLSearchParams) => 
   'POST /admin/approvals/:id/send-email': (_, id) => backend.sendEmail(id),
   'GET /admin/app-config': () => backend.listSettings(),
   'GET /admin/app-config/:id/history': (_, key) => backend.listHistory(key),
+  'GET /admin/territories': (_, __, query) => backend.searchTerritories(query.get('search')),
+  'POST /admin/territories/:id/rename': (body, id) => backend.renameTerritory(id, body),
   'GET /admin/audit-log': (_, __, query) => backend.listAuditEntries(query.get('before')),
 };

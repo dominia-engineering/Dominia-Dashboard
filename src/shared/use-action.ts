@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
-import { changeFailed } from '../../shared/api-error';
-import { CodeCancelled, useSession } from '../../shared/session';
+import { changeFailed } from './api-error';
+import { CodeCancelled, useSession } from './session';
 
 /**
- * Runs one decision at a time. After it succeeds the buttons stay off: the page is about to load
- * the decided request, and a second press must not reach it.
+ * Runs one change at a time. After it succeeds the buttons stay off: the page is about to show
+ * the result, and a second press must not send it again.
  */
 export function useAction() {
   const { withFreshCode } = useSession();

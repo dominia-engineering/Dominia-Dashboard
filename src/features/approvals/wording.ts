@@ -14,14 +14,14 @@ export const STATUS: Record<RequestStatus, string> = {
   cancelled: 'Cancelled',
 };
 
-/** The person, setting or territory it is about. */
-export const subjectOf = (request: ApprovalRequest) => (request.area === 'Team' ? request.personName : request.subject);
+/** The person, setting or territory it is about. The subject of a rename is the old name, so that one is not used here. */
+export function subjectOf(request: ApprovalRequest): string {
+  if (request.area === 'Team') return request.personName;
+  return request.action === 'rename-territory' ? 'this territory' : request.subject;
+}
 
-/**
- * The button names the action, so nobody approves something without reading what it is.
- * Null when the backend cannot approve this yet.
- */
-export function approveLabel(request: ApprovalRequest): string | null {
+/** The button names the action, so nobody approves something without reading what it is. */
+export function approveLabel(request: ApprovalRequest): string {
   if (request.undoes) return 'Approve the undo';
   switch (request.action) {
     case 'invite':
@@ -35,7 +35,7 @@ export function approveLabel(request: ApprovalRequest): string | null {
     case 'change-setting':
       return 'Approve the new value';
     case 'rename-territory':
-      return null;
+      return 'Approve the new name';
   }
 }
 
@@ -68,8 +68,8 @@ function otherEffectOf({ action }: OtherRequest): Text {
     };
   }
   return {
-    title: 'Names of territories cannot be changed yet',
-    help: 'So nobody can approve this yet. An Owner can decline it, and the person who asked can withdraw it.',
+    title: 'Players see the new name at once',
+    help: 'Only the name changes. The owner, borders, contests and old activity entries stay the same.',
   };
 }
 
@@ -85,6 +85,11 @@ export function outcomeOf(request: ApprovalRequest): Text {
     };
   }
   if (request.status !== 'approved') return { title: 'Nothing changed', help: `This request was ${request.status}.` };
+  if (request.action === 'rename-territory') {
+    return request.isCurrent
+      ? { title: 'Players see the new name', help: 'Only the name changed. The owner, borders, contests and old activity entries stayed the same.' }
+      : { title: 'Changed again since', help: 'This took effect, but this territory got another name later or no longer exists.' };
+  }
   if (!request.isCurrent) {
     const what = area === 'Team' ? `something about ${request.personName}` : request.subject;
     return { title: 'Changed again since', help: `This took effect, but ${what} changed later.` };
@@ -96,8 +101,8 @@ export function outcomeOf(request: ApprovalRequest): Text {
 /** The old and new value of a request that is no longer waiting, the one that counts first. */
 export function resultOf({ area, status, isCurrent, oldValue, newValue }: ApprovalRequest): [string, string][] {
   if (status !== 'approved') return [['Asked for', newValue], ['Old value', oldValue]];
-  // A saved setting is not what the game uses now.
-  const now = area === 'Team' ? 'Now' : 'Saved now';
+  // A saved setting is not what the game uses now. A new role or name is.
+  const now = area === 'App config' ? 'Saved now' : 'Now';
   return [[isCurrent ? now : 'Changed to', newValue], ['Was', oldValue]];
 }
 

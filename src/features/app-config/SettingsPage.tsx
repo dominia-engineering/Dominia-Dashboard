@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { ButtonLink } from '../../shared/ui/Button';
 import { Callout, Help, PageHeader, Tag } from '../../shared/ui/Layout';
 import { ErrorMessage, LoadingMessage } from '../../shared/ui/StateMessage';
 import { Table, TimeCell } from '../../shared/ui/Table';
@@ -18,7 +19,12 @@ export function SettingsPage() {
 
   return (
     <>
-      <PageHeader section="Control" title="App config" help="The settings of the app and the game, and who changed them" />
+      <PageHeader
+        section="Control"
+        title="App config"
+        help="The settings of the app and the game, and who changed them"
+        action={<ButtonLink to="/app-config/territories">Territory names</ButtonLink>}
+      />
       {config.status === 'ready' && config.data.overridesSet && (
         <Callout title="Warning: FLAG_OVERRIDES is set on the server" role="status">
           <Help>
@@ -27,10 +33,10 @@ export function SettingsPage() {
           </Help>
         </Callout>
       )}
-      <Callout title="View only for now">
+      <Callout title="Settings are view only for now">
         <Help>
-          These are the values today, except those marked Saved: the game does not use saved values yet. Nothing can be changed here
-          yet.
+          These are the values today, except those marked Saved: the game does not use saved values yet. No setting can be
+          changed here yet. To ask for a new name of a territory, open Territory names.
         </Help>
       </Callout>
       {config.status !== 'ready' && (

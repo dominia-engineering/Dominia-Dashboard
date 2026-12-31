@@ -11,7 +11,7 @@ const SAMPLE_PASSWORD_HASH = 'b7283bf54f57ed2b8ac06473f233b3baf3064d400bece2bde5
 export const SIGN_IN_SET_UP = 'Password set and authenticator app linked';
 export const SIGN_IN_RESET = 'Must set a new password and link an authenticator app again';
 
-export const DATA_VERSION = 3;
+export const DATA_VERSION = 4;
 
 /** A clock time today, or a few minutes ago when that time has not come yet. */
 function today(now: number, hours: number, minutes: number): number {
@@ -89,6 +89,12 @@ export function seed(now: number): SampleData {
     ],
     otherRequests: [],
     settingVersions: [],
+    territories: [
+      { id: 'territory-1', name: 'Old Harbour', city: 'Riverton', district: 'Docks', renamedBy: null },
+      { id: 'territory-2', name: 'North Gate', city: 'Riverton', district: null, renamedBy: null },
+      { id: 'territory-3', name: 'The Old Mill', city: 'Eastfield', district: 'Hillside', renamedBy: null },
+    ],
+    asks: {},
     overrides: null,
     audit: [
       {

@@ -62,14 +62,22 @@ describe('the list of settings', () => {
     expect(cells('Prices and rewards')[0]?.[1]).toBe('Small 10, medium 25, large 60, epic 120');
   });
 
-  it('says that these are the values today, that the game ignores saved ones, and that nothing can be changed here', async () => {
+  it('says that these are the values today, that the game ignores saved ones, and that no setting can be changed here', async () => {
     open();
     expect(
       await screen.findByText(
-        'These are the values today, except those marked Saved: the game does not use saved values yet. Nothing can be changed here yet.',
+        'These are the values today, except those marked Saved: the game does not use saved values yet. No setting can be changed here yet. To ask for a new name of a territory, open Territory names.',
       ),
     ).toBeVisible();
     expect(screen.getByText(/A build of the app can have its own values built in. This page cannot see those./)).toBeVisible();
+  });
+
+  it('has a link to the territory names', async () => {
+    open();
+    await userEvent.click(screen.getByRole('link', { name: 'Territory names' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Territory names' })).toHaveFocus();
+    await userEvent.click(screen.getByRole('link', { name: 'Back to App config' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'App config' })).toHaveFocus();
   });
 
   it('opens a setting', async () => {

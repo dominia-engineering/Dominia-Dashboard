@@ -79,11 +79,13 @@ describe('approving', () => {
     expect(read().audit.map(({ what }) => what).slice(-2)).toEqual(['Asked: Change Chat to Off', 'Approved: Change Chat to Off']);
   });
 
-  it('is refused for the name of a territory, which stays waiting', async () => {
+  it('changes the name of a territory and nothing else about it', async () => {
+    const before = read().territories;
     const { id } = await ask('jon', NAME);
+    expect(read().territories).toEqual(before);
     signInAs('mira');
-    await expect(backend.approveRequest(id)).rejects.toEqual(refusal('conflict'));
-    expect(read().otherRequests[0]?.status).toBe('waiting');
+    expect(await backend.approveRequest(id)).toMatchObject({ status: 'approved', isCurrent: true, undo: 'possible' });
+    expect(read().territories).toEqual([{ ...before[0], name: 'New Harbour', renamedBy: id }, ...before.slice(1)]);
   });
 });
 
@@ -120,7 +122,7 @@ describe('the addresses', () => {
     );
   });
 
-  it('cannot ask for a change, because the real backend has no such route yet', async () => {
+  it('cannot ask for another value of a setting, because the real backend has no such route yet', async () => {
     signInAs('mira');
     for (const path of ['/app-config', '/app-config/requests', '/app-config/features.chat', '/approvals/requests']) {
       expect((await call('POST', path)).status).toBe(404);

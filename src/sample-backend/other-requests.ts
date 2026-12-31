@@ -1,5 +1,6 @@
 /** Requests about settings and territory names. Owners and Operations ask, and only another Owner approves. */
 import { ApiError } from '../shared/api-error';
+import { LIMITS } from '../shared/limits';
 import { roleIn, type Role } from '../shared/roles';
 import { addAudit } from './audit';
 import { close, required } from './request-steps';
@@ -10,8 +11,6 @@ import { update } from './store';
 import type { OtherRequest, Person, SampleData, Session } from './types';
 
 export const MAY_ASK: readonly Role[] = ['Owner', 'Operations'];
-
-const TERRITORIES: Record<string, string> = { 'territory-1': 'Old Harbour', 'territory-2': 'North Gate' };
 
 /** `key` is that of the setting, or the id of the territory. `value` is the new value or name, as text. */
 export interface NewOtherRequest {
@@ -35,7 +34,7 @@ export interface OtherRequestView extends Omit<OtherRequest, 'key' | 'seenVersio
 
 type Details = Pick<OtherRequest, 'area' | 'action' | 'title' | 'subject' | 'key' | 'seenVersion' | 'oldValue' | 'newValue'>;
 
-const waitsFor = (data: SampleData, { area, key }: Pick<OtherRequest, 'area' | 'key'>) =>
+export const waitsFor = (data: SampleData, { area, key }: Pick<OtherRequest, 'area' | 'key'>) =>
   data.otherRequests.some((request) => request.status === 'waiting' && request.area === area && request.key === key);
 
 /** The value that a change would replace. */
@@ -48,10 +47,10 @@ function currentOf(data: SampleData, key: string) {
 
 function describe(data: SampleData, { area, key, value }: Omit<NewOtherRequest, 'reason'>, verb = 'to'): Details {
   if (area === 'Territory names') {
-    const old = TERRITORIES[key];
-    if (!old) throw new ApiError('not-found', 'This territory does not exist.');
+    const old = territoryName(data, key);
+    if (value === old) throw new ApiError('invalid', 'Choose a different name.');
     if (waitsFor(data, { area, key })) throw new ApiError('conflict', 'A request for this territory is already waiting.');
-    const title = `Rename ${old} to ${value}`;
+    const title = `Rename ${old} ${verb} ${value}`;
     return { area, action: 'rename-territory', title, subject: old, key, seenVersion: 0, oldValue: old, newValue: value };
   }
   const { name, version, value: old } = currentOf(data, key);
@@ -59,6 +58,50 @@ function describe(data: SampleData, { area, key, value }: Omit<NewOtherRequest, 
   if (value === old) throw new ApiError('invalid', 'Choose a different value.');
   const title = `Change ${name} ${verb} ${value}`;
   return { area, action: 'change-setting', title, subject: name, key, seenVersion: version, oldValue: old, newValue: value };
+}
+
+function territoryName(data: SampleData, id: string): string {
+  const territory = data.territories.find((item) => item.id === id);
+  if (!territory) throw new ApiError('not-found', 'This territory does not exist.');
+  return territory.name;
+}
+
+/** Not for undo, which brings back exactly the old name. */
+function cleanName(typed: string): string {
+  const name = typed.trim();
+  const { min, max } = LIMITS.territoryName;
+  if (name.length < min || name.length > max || /[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/u.test(name)) {
+    throw new ApiError('invalid', `Choose a territory and a name of ${min} to ${max} characters, on one line.`);
+  }
+  if (!/[^\p{C}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]/u.test(name)) {
+    throw new ApiError('invalid', 'This name would look empty. Use characters that can be seen.');
+  }
+  return name;
+}
+
+/** Counts a call of this person, also one that is refused later. Saved apart, because a refused change saves nothing. */
+function countAsk({ alsoOwners }: { alsoOwners: boolean }): void {
+  update(
+    (data) => {
+      const { person } = requireRole(data, MAY_ASK);
+      if (person.role === 'Owner' && !alsoOwners) return;
+      const now = Date.now();
+      const recent = (data.asks[person.id] ?? []).filter((at) => now - at < LIMITS.askWindowMs);
+      if (recent.length >= LIMITS.asksPerMinute) {
+        const retryAt = Math.min(...recent) + LIMITS.askWindowMs;
+        throw new ApiError('paused', `You can do this ${LIMITS.asksPerMinute} times a minute. Wait a moment and try again.`, retryAt);
+      }
+      data.asks[person.id] = [...recent, now];
+    },
+    { quiet: true },
+  );
+}
+
+function requireRoomToAsk(data: SampleData, asker: Person): void {
+  const waiting = data.otherRequests.filter((request) => request.status === 'waiting' && request.askedById === asker.id).length;
+  if (waiting >= LIMITS.maxWaitingRequests) {
+    throw new ApiError('conflict', `You already have ${waiting} requests waiting. Withdraw one, or wait until some are decided.`);
+  }
 }
 
 function add(data: SampleData, asker: Person, details: Details, reason: string, undoes: string | null): OtherRequest {
@@ -79,7 +122,10 @@ function add(data: SampleData, asker: Person, details: Details, reason: string, 
   return request;
 }
 
-const isCurrent = (data: SampleData, { id, key }: OtherRequest) => newestVersion(data, key)?.requestId === id;
+function isCurrent(data: SampleData, { id, area, key, newValue }: OtherRequest): boolean {
+  if (area === 'App config') return newestVersion(data, key)?.requestId === id;
+  return data.territories.some((territory) => territory.id === key && territory.renamedBy === id && territory.name === newValue);
+}
 
 export function viewOther(data: SampleData, request: OtherRequest, you: Person): OtherRequestView {
   const { id, area, action, title, subject, oldValue, newValue, undoes, reason, askedBy, askedByRole, askedAt } = request;
@@ -98,23 +144,36 @@ export function viewOther(data: SampleData, request: OtherRequest, you: Person):
   };
 }
 
-function as(allowed: readonly Role[], work: (data: SampleData, person: Person, session: Session) => OtherRequest): Promise<OtherRequestView> {
-  return respond('team change', () =>
-    update((data) => {
+function as(
+  allowed: readonly Role[],
+  work: (data: SampleData, person: Person, session: Session) => OtherRequest,
+  before: () => void = () => undefined,
+): Promise<OtherRequestView> {
+  return respond('team change', () => {
+    before();
+    return update((data) => {
       const { person, session } = requireRole(data, allowed);
       return viewOther(data, work(data, person, session), person);
-    }),
-  );
+    });
+  });
 }
 
-/** Asks for a change. The real backend has no route for this yet, so http.ts has none either: only tests call it. */
+/** Asks for a change. The real backend has a route only for the name of a territory: tests call this for a setting. */
 export function requestOtherChange(input: NewOtherRequest): Promise<OtherRequestView> {
-  return as(MAY_ASK, (data, asker, session) => {
-    requireFreshCode(session);
-    const request = add(data, asker, describe(data, input), input.reason, null);
-    addAudit(data, asker, 'Asked', request);
-    return request;
-  });
+  return as(
+    MAY_ASK,
+    (data, asker, session) => {
+      requireFreshCode(session);
+      required(input.reason, 'The reason');
+      const value = input.area === 'Territory names' ? cleanName(input.value) : input.value;
+      const details = describe(data, { ...input, value });
+      requireRoomToAsk(data, asker);
+      const request = add(data, asker, details, input.reason, null);
+      addAudit(data, asker, 'Asked', request);
+      return request;
+    },
+    () => countAsk({ alsoOwners: true }),
+  );
 }
 
 function find(data: SampleData, id: string): OtherRequest {
@@ -138,16 +197,27 @@ export function approveOther(id: string): Promise<OtherRequestView> {
       throw new ApiError('conflict', `${request.askedBy} asked for this but may no longer ask for it. Decline it, and ask again if it is still needed.`);
     }
     requireFreshCode(session);
-    save(data, request);
+    if (request.area === 'Territory names') rename(data, request);
+    else save(data, request);
     close(request, 'approved', person);
     addAudit(data, person, 'Approved', request);
     return request;
   });
 }
 
-/** Saves the approved value as a new version. Names of territories come later. */
+/** Changes the name, unless it is no longer the old one. */
+function rename(data: SampleData, request: OtherRequest): void {
+  const territory = data.territories.find(({ id }) => id === request.key);
+  if (!territory) throw new ApiError('conflict', 'This territory no longer exists. Decline the request.');
+  if (territory.name !== request.oldValue) {
+    throw new ApiError('conflict', 'The name of this territory changed after the request was made. Decline it, and ask again if it is still needed.');
+  }
+  territory.name = request.newValue;
+  territory.renamedBy = request.id;
+}
+
+/** Saves the approved value as a new version. */
 function save(data: SampleData, request: OtherRequest): void {
-  if (request.area === 'Territory names') throw new ApiError('conflict', 'Names of territories cannot be changed yet.');
   const { version, value } = currentOf(data, request.key);
   if (version !== request.seenVersion || value !== request.oldValue) {
     throw new ApiError('conflict', 'This setting changed after the request was made. Decline it, and ask again if it is still needed.');
@@ -176,13 +246,17 @@ export function declineOther(id: string): Promise<OtherRequestView> {
 }
 
 export function withdrawOther(id: string): Promise<OtherRequestView> {
-  return as(MAY_ASK, (data, person) => {
-    const request = findWaiting(data, id);
-    if (request.askedById !== person.id) throw new ApiError('not-allowed', 'Only the person who asked can withdraw this.');
-    close(request, 'withdrawn', person);
-    addAudit(data, person, 'Withdrew', request);
-    return request;
-  });
+  return as(
+    MAY_ASK,
+    (data, person) => {
+      const request = findWaiting(data, id);
+      if (request.askedById !== person.id) throw new ApiError('not-allowed', 'Only the person who asked can withdraw this.');
+      close(request, 'withdrawn', person);
+      addAudit(data, person, 'Withdrew', request);
+      return request;
+    },
+    () => countAsk({ alsoOwners: false }),
+  );
 }
 
 /** Asks for the old value again, while the change is still the newest one. */
@@ -192,6 +266,7 @@ export function undoOther(id: string, reason: string): Promise<OtherRequestView>
     const original = find(data, id);
     if (!isCurrent(data, original)) throw new ApiError('conflict', 'This change can no longer be undone.');
     const details = describe(data, { area: original.area, key: original.key, value: original.oldValue }, 'back to');
+    requireRoomToAsk(data, asker);
     const request = add(data, asker, details, reason, original.id);
     addAudit(data, asker, 'Asked to undo', request, { title: original.title });
     return request;

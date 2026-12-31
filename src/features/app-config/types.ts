@@ -32,3 +32,19 @@ export interface SettingVersion {
   /** The version that this one took back. */
   undoesVersion: number | null;
 }
+
+export interface Territory {
+  id: string;
+  name: string;
+  city: string;
+  district: string | null;
+  /** A request for another name waits. */
+  isWaiting: boolean;
+}
+
+/** The part of the answer that this page shows. The rest is for Approvals. */
+export interface RenameRequest {
+  /** The name when the request was saved, which can be newer than the one on screen. */
+  oldValue: string;
+  newValue: string;
+}

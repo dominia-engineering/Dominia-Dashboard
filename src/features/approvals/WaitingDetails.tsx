@@ -2,11 +2,11 @@ import { useSession } from '../../shared/session';
 import { Button } from '../../shared/ui/Button';
 import { FormError } from '../../shared/ui/Fields';
 import { Actions, Callout, ChangePreview, Help, TooFewOwnersWarning } from '../../shared/ui/Layout';
+import { useAction } from '../../shared/use-action';
 import * as api from './api';
 import styles from './approvals.module.css';
 import { AskedBy } from './AskedBy';
 import type { ApprovalRequest } from './types';
-import { useAction } from './useAction';
 import { approveLabel, effectOf } from './wording';
 
 interface WaitingDetailsProps {
@@ -19,7 +19,6 @@ export function WaitingDetails({ request, related, onDeciding }: WaitingDetailsP
   const { person } = useSession();
   const { busy, problem, run } = useAction();
   const effect = effectOf(request);
-  const approve = approveLabel(request);
   const isOwner = person.role === 'Owner';
 
   async function decide(action: (id: string) => Promise<void>, failed: string) {
@@ -60,11 +59,9 @@ export function WaitingDetails({ request, related, onDeciding }: WaitingDetailsP
           <span className={styles.mustWait}>This is about you, so another Owner must decide it</span>
         ) : (
           <>
-            {approve && (
-              <Button main aria-disabled={busy} onClick={() => void decide(api.approve, 'Not approved.')}>
-                {approve}
-              </Button>
-            )}
+            <Button main aria-disabled={busy} onClick={() => void decide(api.approve, 'Not approved.')}>
+              {approveLabel(request)}
+            </Button>
             <Button aria-disabled={busy} onClick={() => void decide(api.decline, 'Not declined.')}>
               Decline
             </Button>

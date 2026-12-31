@@ -41,7 +41,7 @@ interface CommonFields {
   decidedAt: number | null;
   /** For an approved request: whether its new value is still the value today. */
   isCurrent: boolean;
-  /** 'blocked' while another request about the same person or setting waits. */
+  /** 'blocked' while another request about the same person, setting or territory waits. */
   undo: 'possible' | 'blocked' | null;
   /** The email with the invite or reset link. Null when there is no link that still works. */
   linkEmail: 'sent' | 'not-sent' | null;

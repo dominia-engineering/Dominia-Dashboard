@@ -4,10 +4,10 @@ import { LIMITS } from '../../shared/limits';
 import { Button } from '../../shared/ui/Button';
 import { FormError, TextArea } from '../../shared/ui/Fields';
 import { Actions, Callout, ChangePreview, ChangeResult, Facts, Help, Stack } from '../../shared/ui/Layout';
+import { useAction } from '../../shared/use-action';
 import * as api from './api';
 import { AskedBy } from './AskedBy';
 import type { ApprovalRequest, TeamRequest } from './types';
-import { useAction } from './useAction';
 import { outcomeOf, resultOf, STATUS, subjectOf } from './wording';
 
 interface DecidedDetailsProps {

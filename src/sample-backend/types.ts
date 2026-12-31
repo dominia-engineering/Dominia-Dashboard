@@ -116,6 +116,15 @@ export interface OtherRequest {
   decidedAt: number | null;
 }
 
+export interface Territory {
+  readonly id: string;
+  name: string;
+  readonly city: string;
+  readonly district: string | null;
+  /** The approved request that gave it its name. */
+  renamedBy: string | null;
+}
+
 /** One change of a setting. Values are text for people, as in the real answers. */
 export interface SettingVersion {
   readonly key: string;
@@ -154,6 +163,9 @@ export interface SampleData {
   /** Apart from Team requests, because they follow other rules. */
   otherRequests: OtherRequest[];
   settingVersions: SettingVersion[];
+  territories: Territory[];
+  /** When each person asked for something outside Team, in the last minute. */
+  asks: Record<string, number[]>;
   /** The values in the server setting FLAG_OVERRIDES, by key. Null when it is not set. */
   overrides: Record<string, string> | null;
   audit: AuditEntry[];

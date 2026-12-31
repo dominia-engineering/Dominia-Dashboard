@@ -20,4 +20,14 @@ export const LIMITS = {
   minPasswordLength: 12,
   /** A removal or role change may not leave fewer active Owners than this. */
   minOwners: 2,
+  /** A new name of a territory, in characters as JavaScript counts them: an emoji can count as two or more. */
+  territoryName: { min: 1, max: 100 },
+  maxReasonLength: 2000,
+  /** What someone types to search for a territory. */
+  territorySearch: { min: 2, max: 100 },
+  /** Settings and territory names: how often one person may ask in a minute. Withdrawing counts too, but not for an Owner. */
+  asksPerMinute: 30,
+  askWindowMs: MINUTE,
+  /** Settings and territory names: how many requests of one person can wait at the same time. */
+  maxWaitingRequests: 20,
 } as const;

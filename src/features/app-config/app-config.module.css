@@ -26,3 +26,32 @@
 .reason {
   overflow-wrap: anywhere;
 }
+
+/* A territory in the search results: a button that shows the name exactly as it is. */
+.pick {
+  display: block;
+  width: 100%;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.place {
+  overflow-wrap: break-word;
+}
+
+.start {
+  outline: none;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+  .pick {
+    min-height: 44px;
+  }
+}

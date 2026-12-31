@@ -1,6 +1,6 @@
 # Dominia staff dashboard
 
-The website for Dominia staff. It has Sign in, Team, Approvals and Audit log (Phase 1), and App config (Phase 2, Part A: view only).
+The website for Dominia staff. It has Sign in, Team, Approvals and Audit log (Phase 1), and App config (Phase 2: settings are view only, and you can ask for a new name of a territory).
 
 It holds no data, passwords or keys of its own. Everything comes from the backend (`src/modules/admin` in `dominia-backend`), which also enforces every rule.
 
@@ -95,14 +95,18 @@ With `npm run admin:local` running in the backend:
 
 ## App config
 
-- For Owners and Operations. View only: the page has no button that changes anything, and the backend has no route to ask for a change yet (Phase 2, Part B).
-- **The game does not use saved values yet.** The page and the requests in Approvals say so. Change those texts when Part B connects them.
+- For Owners and Operations. Settings are view only: the backend has no route to ask for another value yet.
+- **The game does not use saved values yet.** The page and the requests in Approvals say so. Change those texts when they are connected. Names of territories are different: a new one is live as soon as it is approved.
+- **Territory names** (`/app-config/territories`): search from 2 characters, 50 results at most, then ask for a new name with a reason. No setting may get the key `territories`, because `/app-config/<key>` is the page of a setting. Every key has a dot in it, so none does.
+- `npm run admin:local` starts without territories. Add made-up ones to its test database to try this page.
 - To see the `FLAG_OVERRIDES` warning, start the backend with it, for example `FLAG_OVERRIDES='{"streaks":false}' npm run admin:local` in Git Bash. The warning also appears when its content cannot be read.
 
 ## Rules worth knowing
 
 - Approvals also has requests about settings (`App config`) and `Territory names`. Owners and Operations can ask and withdraw their own. Only another Owner approves or declines, so Operations has no buttons for that and no number in the menu. Operations never sees Team requests.
-- A new name of a territory cannot be approved yet: the backend refuses it, so the page offers Decline only.
+- Approving a new name of a territory changes only the name, at once. A name that changed after the request was made is not overwritten: decline the request. The territory's owner gets no message.
+- One new name can wait for each territory. One person can have 20 requests about settings and names waiting, and can ask 30 times a minute.
+- A name has 1 to 100 characters, counted as JavaScript does after trimming, so an emoji can count as two or more. The page checks the length; the backend also refuses a name that nobody can see, or one of more than one line.
 - Nobody approves their own request. You can withdraw it.
 - An Owner cannot approve or decline their own removal or role change, nor the undo of one. Another Owner decides. They can withdraw it if they asked for it. They also cannot approve a request that would cancel a waiting removal or role change about them.
 - At least two active Owners must remain. A removal or role change that breaks this is refused when it is sent, and again when it is approved.
@@ -113,7 +117,7 @@ With `npm run admin:local` running in the backend:
 - When an Owner is removed or gets another role, their waiting requests are cancelled.
 - A reset clears the password, the authenticator app and the recovery codes. The person gets a 24-hour link to set them up again.
 - After signing in with a recovery code, the person must link a new phone first. Their other sessions end at once.
-- Undo is offered for an approved role change that is still in effect. It is a new request and needs approval.
+- Undo is offered for an approved role change, setting or name that is still in effect. It is a new request and needs approval.
 
 The times and counts in `src/shared/limits.ts` are for texts and warnings. The backend has its own and decides.
 
