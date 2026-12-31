@@ -70,6 +70,7 @@ describe('asking', () => {
 
   const SHAPE = 'Choose a territory and a name of 1 to 100 characters, on one line.';
   const EMPTY = 'This name would look empty. Use characters that can be seen.';
+  const HIDDEN = 'This name has hidden characters or signs that cannot be used. Type it again.';
   it.each([
     ['an empty name', '   ', SHAPE],
     ['101 characters', 'a'.repeat(101), SHAPE],
@@ -78,13 +79,17 @@ describe('asking', () => {
     ['text that turns its direction around', 'New \u202eHarbour', SHAPE],
     ['only joiners', '\u200d\u200d', EMPTY],
     ['an empty Braille pattern', '\u2800', EMPTY],
+    ['a hidden space', 'New\u200b', HIDDEN],
+    ['a joiner between Latin letters', 'Ne\u200dw', HIDDEN],
+    ['a joiner between digits', '1\u200c2', HIDDEN],
+    ['the key of a text', '$t:name', HIDDEN],
     ['the same name', 'Old Harbour', 'Choose a different name.'],
   ])('refuses %s', async (_, name, message) => {
     await expect(rename(name)).rejects.toEqual(refusal('invalid', message));
     expect(read().otherRequests).toEqual([]);
   });
 
-  it.each(['a', 'a'.repeat(100), '😀'.repeat(50), 'old harbour'])('accepts %s', async (name) => {
+  it.each(['a', 'a'.repeat(100), '😀'.repeat(50), 'old harbour', 'မြို့', '❤\ufe0f\u200d🔥'])('accepts %s', async (name) => {
     expect(await rename(name)).toMatchObject({ newValue: name });
   });
 

@@ -66,15 +66,28 @@ function territoryName(data: SampleData, id: string): string {
   return territory.name;
 }
 
+/** Hidden characters and signs, as in territories.area.ts of the backend. */
+const HIDDEN: readonly RegExp[] = [
+  /\p{Cs}/u,
+  /(?!\u200c|\u200d|\ufe0e|\ufe0f)\p{Default_Ignorable_Code_Point}/u,
+  /[\u2800\ufff9-\ufffb\u{1d159}]/u,
+  /(?:^|[ \p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{N}\p{P}\u0300-\u036f])(?:\u200c|\u200d|\ufe0e|\ufe0f)|(?:\u200c|\u200d){2}|(?:\u200c|\u200d)(?:\ufe0e|\ufe0f)|(?:\u200c|\u200d)(?: |$)/u,
+  /(?:(?=\p{M})\p{Script=Inherited}){4}/u,
+  /^\$t:/,
+];
+
 /** Not for undo, which brings back exactly the old name. */
 function cleanName(typed: string): string {
-  const name = typed.trim();
+  const name = typed.normalize('NFC').replace(/\p{Zs}+/gu, ' ').trim();
   const { min, max } = LIMITS.territoryName;
   if (name.length < min || name.length > max || /[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/u.test(name)) {
     throw new ApiError('invalid', `Choose a territory and a name of ${min} to ${max} characters, on one line.`);
   }
   if (!/[^\p{C}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]/u.test(name)) {
     throw new ApiError('invalid', 'This name would look empty. Use characters that can be seen.');
+  }
+  if (HIDDEN.some((rule) => rule.test(name))) {
+    throw new ApiError('invalid', 'This name has hidden characters or signs that cannot be used. Type it again.');
   }
   return name;
 }
