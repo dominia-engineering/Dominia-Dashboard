@@ -1,7 +1,7 @@
 import { requireRole } from './sessions';
 import { respond, showEmpty } from './simulate';
 import { read } from './store';
-import type { AuditEntry, Person, SampleData, TeamRequest } from './types';
+import type { AuditEntry, OtherRequest, Person, SampleData, TeamRequest } from './types';
 
 type Verb = 'Asked' | 'Asked to undo' | 'Approved' | 'Declined' | 'Withdrew' | 'Cancelled' | 'Asked to send the email again';
 
@@ -10,7 +10,7 @@ export function addAudit(
   data: SampleData,
   who: Person,
   verb: Verb,
-  request: TeamRequest,
+  request: TeamRequest | OtherRequest,
   { title = request.title, reason = request.reason } = {},
 ): void {
   data.audit.push({

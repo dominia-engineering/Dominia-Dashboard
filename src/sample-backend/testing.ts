@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import { approveRequest, listRequests, requestOtherChange, requestUndo } from './index';
 import type { TeamAction } from './types';
 import { startSession } from './sessions';
 import { read, sessionCookie, update } from './store';
@@ -21,6 +22,17 @@ export function waitingRequest(personName: string, action?: TeamAction) {
   );
   if (!found) throw new Error(`No waiting request for ${personName}.`);
   return found;
+}
+
+/** Saves a value the only way there is: Jon asks and Tomas approves. An undo is asked by Mira. */
+export async function saveSetting(key: string, value: string, reason: string, { isUndo = false } = {}): Promise<void> {
+  const mine = sessionCookie.get();
+  signInAs(isUndo ? 'mira' : 'jon');
+  const undone = isUndo && (await listRequests()).find(({ area, undo }) => area === 'App config' && undo === 'possible');
+  const { id } = undone ? await requestUndo(undone.id, reason) : await requestOtherChange({ area: 'App config', key, value, reason });
+  signInAs('tomas');
+  await approveRequest(id);
+  if (mine) sessionCookie.set(mine);
 }
 
 /**

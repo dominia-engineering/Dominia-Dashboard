@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import type { Role } from '../../shared/roles';
 import { useSession } from '../../shared/session';
 import { Button } from '../../shared/ui/Button';
 import { Actions, PageHeader, Split } from '../../shared/ui/Layout';
@@ -16,20 +17,21 @@ import { isForYou } from './wording';
 const TABS = ['Waiting', 'Decided'] as const;
 type Tab = (typeof TABS)[number];
 
-function summary(requests: Loaded<ApprovalRequest[]>): string {
+function summary(requests: Loaded<ApprovalRequest[]>, role: Role): string {
   if (requests.status === 'loading') return 'Loading';
   if (requests.status === 'error') return 'Not loaded';
-  const count = requests.data.filter(isForYou).length;
+  const count = requests.data.filter((request) => isForYou(request, role)).length;
   return count === 0 ? 'Nothing for you to decide' : `${count} for you to decide`;
 }
 
 export function ApprovalsPage() {
+  const { person } = useSession();
   const requests = useLoad(api.listRequests, api.onRequestsChange);
   const [tab, setTab] = useState<Tab>('Waiting');
 
   return (
     <>
-      <PageHeader section="Safe change" title="Approvals" help={summary(requests)} />
+      <PageHeader section="Safe change" title="Approvals" help={summary(requests, person.role)} />
       <div role="group" aria-label="Show">
         <Actions>
           {TABS.map((name) => (
@@ -79,8 +81,10 @@ function Requests({ tab, all }: { tab: Tab; all: ApprovalRequest[] }) {
     requestAnimationFrame(() => details.current?.scrollIntoView?.({ block: 'nearest' }));
   }
 
+  // Only Team requests are about a person.
+  const email = selected.area === 'Team' ? selected.email : null;
   const related = all.filter(
-    (request) => request.status === 'waiting' && request.email === selected.email && request.id !== selected.id,
+    (request) => request.area === 'Team' && request.status === 'waiting' && request.email === email && request.id !== selected.id,
   );
   return (
     <Split>
@@ -107,7 +111,7 @@ function Empty({ tab }: { tab: Tab }) {
     return (
       <EmptyMessage
         title="Nothing decided yet"
-        why={isOwner ? 'Requests move here once they are decided.' : 'Only Owners see decided Team requests.'}
+        why={isOwner ? 'Requests move here once they are decided.' : 'Requests about settings and territory names move here once they are decided. Only Owners see Team requests.'}
       />
     );
   }
@@ -117,7 +121,7 @@ function Empty({ tab }: { tab: Tab }) {
       why={
         isOwner
           ? 'Every request has been decided. New ones appear here.'
-          : 'Only Owners approve Team requests. Requests that Operations can approve come later.'
+          : 'Requests about settings and territory names appear here, and an Owner decides them. Only Owners see Team requests.'
       }
     />
   );

@@ -91,6 +91,44 @@ export interface TeamRequest {
   decidedAt: number | null;
 }
 
+/** A request about a setting or the name of a territory. It has no person. */
+export interface OtherRequest {
+  readonly id: string;
+  readonly area: 'App config' | 'Territory names';
+  readonly action: 'change-setting' | 'rename-territory';
+  readonly title: string;
+  /** The name of the setting or territory. */
+  readonly subject: string;
+  /** The key of the setting, or the id of the territory. */
+  readonly key: string;
+  /** The version of the setting that was seen when asking: 0 when nothing was saved. */
+  readonly seenVersion: number;
+  readonly oldValue: string;
+  readonly newValue: string;
+  readonly undoes: string | null;
+  readonly reason: string;
+  readonly askedById: string;
+  readonly askedBy: string;
+  readonly askedByRole: Role;
+  readonly askedAt: number;
+  status: RequestStatus;
+  decidedBy: string | null;
+  decidedAt: number | null;
+}
+
+/** One change of a setting. Values are text for people, as in the real answers. */
+export interface SettingVersion {
+  readonly key: string;
+  readonly version: number;
+  readonly oldValue: string;
+  readonly newValue: string;
+  readonly reason: string;
+  readonly changedBy: string;
+  readonly changedAt: number;
+  readonly undoesVersion: number | null;
+  readonly requestId: string;
+}
+
 export interface AuditEntry {
   readonly id: string;
   readonly at: number;
@@ -113,6 +151,11 @@ export interface SampleData {
   pending: PendingSignIn[];
   tries: Record<string, Tries>;
   requests: TeamRequest[];
+  /** Apart from Team requests, because they follow other rules. */
+  otherRequests: OtherRequest[];
+  settingVersions: SettingVersion[];
+  /** The values in the server setting FLAG_OVERRIDES, by key. Null when it is not set. */
+  overrides: Record<string, string> | null;
   audit: AuditEntry[];
   accessCheckDueAt: number;
 }

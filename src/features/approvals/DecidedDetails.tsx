@@ -6,9 +6,9 @@ import { FormError, TextArea } from '../../shared/ui/Fields';
 import { Actions, Callout, ChangePreview, ChangeResult, Facts, Help, Stack } from '../../shared/ui/Layout';
 import * as api from './api';
 import { AskedBy } from './AskedBy';
-import type { ApprovalRequest } from './types';
+import type { ApprovalRequest, TeamRequest } from './types';
 import { useAction } from './useAction';
-import { outcomeOf, resultOf, STATUS } from './wording';
+import { outcomeOf, resultOf, STATUS, subjectOf } from './wording';
 
 interface DecidedDetailsProps {
   request: ApprovalRequest;
@@ -28,7 +28,7 @@ export function DecidedDetails({ request, now, onDone }: DecidedDetailsProps) {
       <Callout title={outcome.title}>
         <Help>{outcome.help}</Help>
       </Callout>
-      {request.linkEmail === 'not-sent' && (
+      {request.area === 'Team' && request.linkEmail === 'not-sent' && (
         <EmailAgain
           request={request}
           now={now}
@@ -38,7 +38,7 @@ export function DecidedDetails({ request, now, onDone }: DecidedDetailsProps) {
           }}
         />
       )}
-      {request.linkEmail === 'sent' && emailSent && (
+      {request.area === 'Team' && request.linkEmail === 'sent' && emailSent && (
         <Callout title="The email was sent" role="status">
           <Help>It went to {request.email}.</Help>
         </Callout>
@@ -56,7 +56,7 @@ export function DecidedDetails({ request, now, onDone }: DecidedDetailsProps) {
 }
 
 /** The approval stands, but the person has no link yet. */
-function EmailAgain({ request, now, onSent }: { request: ApprovalRequest; now: number; onSent: () => void }) {
+function EmailAgain({ request, now, onSent }: { request: TeamRequest; now: number; onSent: () => void }) {
   const { busy, problem, run, fail } = useAction();
 
   async function send() {
@@ -94,7 +94,7 @@ function EmailAgain({ request, now, onSent }: { request: ApprovalRequest; now: n
 function Undo({ request, onClosed }: { request: ApprovalRequest; onClosed: () => void }) {
   const [open, setOpen] = useState(false);
   if (request.undo === 'blocked') {
-    return <Help>Undo has to wait: another request about {request.personName} is waiting for approval.</Help>;
+    return <Help>Undo has to wait: another request about {subjectOf(request)} is waiting for approval.</Help>;
   }
   if (open) {
     const cancel = () => {

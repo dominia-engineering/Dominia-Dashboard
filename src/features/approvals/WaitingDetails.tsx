@@ -1,3 +1,4 @@
+import { useSession } from '../../shared/session';
 import { Button } from '../../shared/ui/Button';
 import { FormError } from '../../shared/ui/Fields';
 import { Actions, Callout, ChangePreview, Help, TooFewOwnersWarning } from '../../shared/ui/Layout';
@@ -15,8 +16,11 @@ interface WaitingDetailsProps {
 }
 
 export function WaitingDetails({ request, related, onDeciding }: WaitingDetailsProps) {
+  const { person } = useSession();
   const { busy, problem, run } = useAction();
   const effect = effectOf(request);
+  const approve = approveLabel(request);
+  const isOwner = person.role === 'Owner';
 
   async function decide(action: (id: string) => Promise<void>, failed: string) {
     onDeciding(true);
@@ -29,7 +33,7 @@ export function WaitingDetails({ request, related, onDeciding }: WaitingDetailsP
       <Callout title={effect.title}>
         <Help>{effect.help}</Help>
       </Callout>
-      {request.leavesTooFewOwners && <TooFewOwnersWarning name={request.personName} />}
+      {request.area === 'Team' && request.leavesTooFewOwners && <TooFewOwnersWarning name={request.personName} />}
       {request.action === 'remove-access' &&
         related.map((other) => (
           <Callout key={other.id} title={other.title}>
@@ -45,18 +49,22 @@ export function WaitingDetails({ request, related, onDeciding }: WaitingDetailsP
       <Actions>
         {request.askedByYou ? (
           <>
-            <span className={styles.mustWait}>Someone else must approve this</span>
+            <span className={styles.mustWait}>{isOwner ? 'Someone else must approve this' : 'An Owner must approve this'}</span>
             <Button aria-disabled={busy} onClick={() => void decide(api.withdraw, 'Not withdrawn.')}>
               Withdraw
             </Button>
           </>
+        ) : !isOwner ? (
+          <span className={styles.mustWait}>An Owner must approve this</span>
         ) : request.aboutYou ? (
           <span className={styles.mustWait}>This is about you, so another Owner must decide it</span>
         ) : (
           <>
-            <Button main aria-disabled={busy} onClick={() => void decide(api.approve, 'Not approved.')}>
-              {approveLabel(request)}
-            </Button>
+            {approve && (
+              <Button main aria-disabled={busy} onClick={() => void decide(api.approve, 'Not approved.')}>
+                {approve}
+              </Button>
+            )}
             <Button aria-disabled={busy} onClick={() => void decide(api.decline, 'Not declined.')}>
               Decline
             </Button>

@@ -2,16 +2,29 @@ import type { Role } from '../../shared/roles';
 
 export type RequestStatus = 'waiting' | 'approved' | 'declined' | 'withdrawn' | 'cancelled';
 
-export interface ApprovalRequest {
-  id: string;
-  /** The part of the dashboard it comes from. */
-  area: string;
+/** `area` is the part of the dashboard it comes from. It also says which kind of request this is. */
+export type ApprovalRequest = TeamRequest | OtherRequest;
+
+export interface TeamRequest extends CommonFields {
+  area: 'Team';
   action: 'invite' | 'change-role' | 'reset-sign-in' | 'remove-access';
-  title: string;
   personName: string;
   email: string;
   role: Role;
   hasJoined: boolean;
+}
+
+/** A request about a setting or the name of a territory. */
+export interface OtherRequest extends CommonFields {
+  area: 'App config' | 'Territory names';
+  action: 'change-setting' | 'rename-territory';
+  /** The name of the setting or territory. */
+  subject: string;
+}
+
+interface CommonFields {
+  id: string;
+  title: string;
   oldValue: string;
   newValue: string;
   reason: string;
@@ -28,7 +41,7 @@ export interface ApprovalRequest {
   decidedAt: number | null;
   /** For an approved request: whether its new value is still the value today. */
   isCurrent: boolean;
-  /** 'blocked' while another request about the same person waits. */
+  /** 'blocked' while another request about the same person or setting waits. */
   undo: 'possible' | 'blocked' | null;
   /** The email with the invite or reset link. Null when there is no link that still works. */
   linkEmail: 'sent' | 'not-sent' | null;

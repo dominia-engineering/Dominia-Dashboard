@@ -3,10 +3,12 @@ import { LIMITS } from '../shared/limits';
 import { ROLES, type Role } from '../shared/roles';
 import { addAudit } from './audit';
 import { cleanEmail, findByEmail } from './credentials';
+import { cancelOthers } from './other-requests';
+import { close, required } from './request-steps';
 import { SIGN_IN_RESET, SIGN_IN_SET_UP } from './seed';
 import { endSessions, requireFreshCode, requireRole } from './sessions';
-import { emailFails, respond, showEmpty } from './simulate';
-import { read, update } from './store';
+import { emailFails, respond } from './simulate';
+import { update } from './store';
 import type { Invite, Person, SampleData, Session, TeamRequest } from './types';
 
 export type NewTeamRequest =
@@ -26,12 +28,6 @@ export interface RequestView extends TeamRequest {
   linkEmail: 'sent' | 'not-sent' | null;
   /** For a waiting reset: fewer than two Owners could sign in after it. */
   leavesTooFewOwners: boolean;
-}
-
-function required(value: string, what: string): string {
-  const text = value.trim();
-  if (!text) throw new ApiError('invalid', `${what} is missing.`);
-  return text;
 }
 
 /** The invite or reset link of a person. There is never more than one. */
@@ -272,6 +268,7 @@ function apply(data: SampleData, request: TeamRequest, approver: Person): void {
       if (wasOwner) {
         cancel(data, (other) => other.askedById === person.id, request, approver, `${person.name} is no longer an Owner`);
       }
+      cancelOthers(data, person, approver, `${person.name} may no longer ask for this`);
       return;
     }
     case 'reset-sign-in':
@@ -295,6 +292,7 @@ function apply(data: SampleData, request: TeamRequest, approver: Person): void {
         approver,
         `Access for ${person.name} was removed`,
       );
+      cancelOthers(data, person, approver, `Access for ${person.name} was removed`);
       return;
   }
 }
@@ -312,12 +310,6 @@ function cancel(data: SampleData, fits: (request: TeamRequest) => boolean, appro
     close(other, 'cancelled', approver);
     addAudit(data, approver, 'Cancelled', other, { reason });
   }
-}
-
-function close(request: TeamRequest, status: Exclude<TeamRequest['status'], 'waiting'>, person: Person): void {
-  request.status = status;
-  request.decidedBy = person.name;
-  request.decidedAt = Date.now();
 }
 
 function findWaiting(data: SampleData, requestId: string): TeamRequest {
@@ -425,20 +417,6 @@ export function sendEmail(requestId: string): Promise<RequestView> {
   });
 }
 
-/**
- * The requests this person's role decides. Every request is a Team request for now, and only
- * Owners decide those, so Operations gets an empty list. Waiting removals come first, then the newest.
- */
-export function listRequests(): Promise<RequestView[]> {
-  return respond('page data', () => {
-    const data = read();
-    const { person } = requireRole(data, ['Owner', 'Operations']);
-    if (person.role !== 'Owner' || showEmpty()) return [];
-    const removalFirst = (request: TeamRequest) =>
-      request.status === 'waiting' && request.action === 'remove-access' ? 0 : 1;
-    const latest = (request: TeamRequest) => request.decidedAt ?? request.askedAt;
-    return data.requests
-      .map((request) => toView(data, request, person))
-      .sort((a, b) => removalFirst(a) - removalFirst(b) || latest(b) - latest(a));
-  });
-}
+/** Every Team request, as this Owner sees it now. */
+export const viewTeamRequests = (data: SampleData, you: Person): RequestView[] =>
+  data.requests.map((request) => toView(data, request, you));

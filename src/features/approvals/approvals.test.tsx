@@ -266,7 +266,7 @@ describe('when there is nothing to show', () => {
   it('tells Operations why, and shows no count', async () => {
     open('jon', 'Operations');
     expect(await screen.findByText('No approvals waiting')).toBeVisible();
-    expect(screen.getByText(/Only Owners approve Team requests/)).toBeVisible();
+    expect(screen.getByText(/an Owner decides them. Only Owners see Team requests/)).toBeVisible();
     expect(screen.getByText('Nothing for you to decide')).toBeVisible();
     expect(screen.getByTestId('count')).toBeEmptyDOMElement();
   });
